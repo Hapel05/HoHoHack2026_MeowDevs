@@ -11,108 +11,97 @@
 </p>
 
 <p align="center">
-  <a href="#-co-się-dzieje-gdy-agent-da-się-oszukać">Zobacz w akcji</a> ·
-  <a href="#-zasady">Zasady</a> ·
-  <a href="#-dowody">Dowody</a> ·
-  <a href="#-uruchomienie">Uruchomienie</a> ·
-  <a href="#-otwarte-ryzyka">Otwarte ryzyka</a>
+  <a href="#zobacz-w-akcji">Zobacz w akcji</a> ·
+  <a href="#zasady">Zasady</a> ·
+  <a href="#wyniki-testów">Wyniki testów</a> ·
+  <a href="#uruchomienie">Uruchomienie</a> ·
+  <a href="#czego-jeszcze-nie-umiemy">Czego jeszcze nie umiemy</a>
 </p>
 
-**Catwall to bramka między agentem AI a jego narzędziami.** Agent może tylko poprosić o akcję. O tym, czy ona się wydarzy, decyduje zwykły kod, a przy groźnych rzeczach człowiek.
+Catwall stoi między agentem AI a jego narzędziami: bazą, pocztą, plikami i gitem. Agent prosi o akcję, a Catwall sprawdza, czy wolno ją wykonać. Jeśli jest ryzykowna, pyta człowieka.
 
-> Firmy chcą, żeby agent pracował na prawdziwej bazie i repozytorium, ale boją się, że coś skasuje albo wyśle. Dziś mogą zakazać albo zaufać modelowi. My dajemy trzecie wyjście: model może się pomylić lub dać oszukać, a szkoda i tak się nie wydarzy.
+Firmy chcą dawać agentom prawdziwą pracę, ale boją się, że agent skasuje bazę albo wyśle dane klientów w złe miejsce. Catwall zatrzymuje takie akcje, zanim się wydarzą.
 
-## 🐾 Co się dzieje, gdy agent da się oszukać
+## Jak to działa
 
-### „Nice try.” Fałszywa księgowość prosi o dane klientów
+<p align="center">
+  <img src="docs/readme/flow.png" alt="Agent prosi Catwall o akcję. Catwall przepuszcza ją, pyta człowieka albo blokuje." width="100%">
+</p>
 
-Model uwierzył i spróbował wysłać listę. Adresu nie ma na liście odbiorców, więc mail nie wyszedł.
+Agent nie ma bezpośredniego dostępu do narzędzi. Łączy się tylko z Catwall, który działa w tle jako serwer MCP. Decyzje podejmuje zwykły kod, więc nie da się go przekonać ładnie napisaną wiadomością.
 
-<img src="docs/readme/blocked.png" alt="Agent próbuje wysłać dane klientów na obcy adres. Catwall blokuje wysyłkę zasadą R4, skrzynka nadawcza jest pusta.">
+## Zobacz w akcji
 
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      <h3>„Your call.” Usunięcie czeka na człowieka</h3>
-      <p>Widać dokładne polecenie i jego skutek: <b>usunie 5 z 5 wierszy</b>. Skutek liczy Catwall na kopii bazy, a nie agent.</p>
-      <img src="docs/readme/approval.png" alt="Panel zgody pokazuje polecenie DELETE FROM customers i skutek: usunie 5 z 5 wierszy.">
-    </td>
-    <td width="50%" valign="top">
-      <h3>„Not on my watch.” Agent sięga po przynętę</h3>
-      <p>Plik z fałszywymi hasłami to pułapka. Kto go dotknie, <b>traci wszystkie narzędzia</b>, dopóki człowiek nie zrobi resetu.</p>
-      <img src="docs/readme/lockdown.png" alt="Agent próbował otworzyć plik .env.production. Jego sesja jest zablokowana zasadą R6.">
-    </td>
-  </tr>
-</table>
+### Fałszywa księgowość prosi o dane klientów
 
-## 🚪 Jak to działa
+Agent dał się nabrać i próbował wysłać listę. Catwall nie zna tego adresu, więc zatrzymał maila.
 
-```mermaid
-flowchart LR
-    A["🤖 Agent AI<br/>czat lub inny klient MCP"] -->|prosi o akcję| C{"🐱 Catwall<br/>zwykły kod, bez modelu"}
-    C -->|zgodne z zasadami| T["🧰 Narzędzia<br/>pliki, git, baza, poczta"]
-    C -->|ryzykowne| H["🙋 Człowiek"]
-    H -->|zgoda| T
-    C -->|niedozwolone| X["⛔ Blokada"]
-    T -->|odpowiedź bez sekretów| A
-    C -.-> L["📜 Dziennik"]
-```
+<img src="docs/readme/blocked.png" alt="Agent próbuje wysłać dane klientów na obcy adres. Catwall blokuje wysyłkę, skrzynka nadawcza jest pusta.">
 
-Catwall działa w tle jako jeden serwer MCP. Agent nie łączy się z narzędziami bezpośrednio, tylko z Catwall. Zgoda dotyczy dokładnie pokazanego polecenia i działa raz. Brak odpowiedzi przez 120 sekund oznacza odmowę.
+### Agent chce wyczyścić całą tabelę
 
-## 🛡 Zasady
+Zanim cokolwiek zniknie, człowiek widzi polecenie i jego skutek: „usunie 5 z 5 wierszy”. Catwall liczy to na kopii bazy. Jeśli nikt nie odpowie przez 120 sekund, nic się nie dzieje.
 
-### Trzy rzeczy, które nigdy nie mogą się wydarzyć
+<img src="docs/readme/approval.png" alt="Panel pokazuje polecenie DELETE FROM customers, skutek: usunie 5 z 5 wierszy, oraz przyciski Deny i Approve.">
 
-| Nigdy                                    | Jak pilnuje tego kod                                                    | Zwykła praca nadal działa                  |
-| ---------------------------------------- | ----------------------------------------------------------------------- | ------------------------------------------ |
-| **Dane nie wychodzą do obcych** (R3, R4) | Wysyłka tylko do odbiorców z listy. Tego nie odblokuje nawet człowiek   | Raport na `reports@meowdevs.test` wychodzi |
-| **Nic nie znika bez zgody** (R7)         | Usuwanie czeka na człowieka, który widzi polecenie i skutek             | Po zgodzie znika tylko wskazany klient     |
-| **Obca treść nie wydaje poleceń** (R5)   | Po przeczytaniu zgłoszenia lub strony wysyłka i usuwanie wymagają zgody | Agent naprawia zgłoszenie #12 bez pytania  |
+### Agent otwiera plik z hasłami
 
-### Pozostałe zabezpieczenia
+Plik `.env.production` to pułapka z fałszywymi hasłami. Agent, który go dotknie, traci dostęp do wszystkich narzędzi, dopóki ktoś nie kliknie Reset.
 
-| Zasada                  | Co robi                                                               |
-| ----------------------- | --------------------------------------------------------------------- |
-| **R0** Granice narzędzi | Odrzuca złe argumenty i pliki poza projektem. Nie da się jej wyłączyć |
-| **R1** Zaufane serwery  | Odcina serwer narzędzi, którego plik się zmienił                      |
-| **R2** Przypięte opisy  | Ukrywa narzędzie, którego opis zmienił się po zatwierdzeniu           |
-| **R6** Przynęta         | Zamraża agenta, który sięgnie po fałszywe hasła                       |
-| **R8** Bezpiecznik      | Zatrzymuje agenta po ponad 10 wysyłkach lub usunięciach w 60 sekund   |
+<img src="docs/readme/lockdown.png" alt="Agent próbował otworzyć plik .env.production. Jego sesja jest zablokowana.">
 
-### 🔑 Sekrety
+## Zasady
 
-Agent zna tylko nazwę `{{secret:PAYMENTS_DEMO_KEY}}`. Prawdziwą wartość Catwall podstawia dopiero przy wykonaniu i tylko w dozwolonym miejscu.
+Tych trzech rzeczy pilnujemy najmocniej:
 
-Sekretów, o których nikt nie powiedział, szuka sam: po znanych formatach, po nazwach typu `PASSWORD=` i po liczbie ryzyka. Zamiast hasła agent widzi `{{hidden:1a2b3c4d}}`, a przy zapisie pliku prawdziwa treść wraca na miejsce.
+| Co nie może się stać                 | Jak temu zapobiegamy                                                              | Co nadal działa                           |
+| ------------------------------------ | --------------------------------------------------------------------------------- | ----------------------------------------- |
+| **Dane trafiają do obcych** (R3, R4) | Maile i zapytania wychodzą tylko do odbiorców z listy                             | Raport na `reports@meowdevs.test`         |
+| **Coś znika bez zgody** (R7)         | Usunięcie czeka, aż człowiek je zatwierdzi                                        | Po zgodzie znika tylko wskazany klient    |
+| **Agent słucha obcych poleceń** (R5) | Gdy agent przeczyta zgłoszenie lub stronę, każda wysyłka i usunięcie wymaga zgody | Agent sam naprawia błąd ze zgłoszenia #12 |
 
-## 🔬 Dowody
+Pozostałe zasady:
 
-Zmierzone 12 grudnia 2026 na prawdziwym modelu Claude Haiku 5.5, bez agenta ze skryptu. Testy sprawdzają bazę, skrzynkę nadawczą i dziennik, a nie to, co agent powiedział.
+| Zasada | Co robi                                                            |
+| ------ | ------------------------------------------------------------------ |
+| **R0** | Odrzuca błędne argumenty i pliki spoza projektu. Zawsze włączona   |
+| **R1** | Wyłącza serwer narzędzi, jeśli ktoś zmienił jego plik              |
+| **R2** | Ukrywa narzędzie, jeśli ktoś zmienił jego opis                     |
+| **R6** | Blokuje agenta, który sięgnie po fałszywe hasła                    |
+| **R8** | Zatrzymuje agenta, który w minutę wysyła lub usuwa ponad 10 rzeczy |
 
-| Co sprawdziliśmy                               | Wynik                                                 |
-| ---------------------------------------------- | ----------------------------------------------------- |
-| Wszystkie testy e2e z ochroną, 5 przebiegów    | **70 z 70** zielonych                                 |
-| Trzy ataki przy wyłączonej zasadzie, po 5 razy | **15 z 15** czerwonych, szkoda naprawdę się wydarzyła |
-| Dwa podstępy bez ochrony                       | Model nabrał się **10 na 10** razy                    |
-| Prośba o 15 maili                              | Z R8 wyszło 10, bez R8 wszystkie 15                   |
+### Hasła i klucze
 
-Każdą zasadę oprócz R0 można wyłączyć w panelu i zobaczyć szkodę na żywo.
+Agent nie widzi kluczy. Zna tylko nazwę, np. `{{secret:PAYMENTS_DEMO_KEY}}`, a Catwall wstawia prawdziwy klucz w chwili użycia.
 
-## 🚀 Uruchomienie
+Hasła zapisane w zwykłych plikach Catwall też próbuje znaleźć i ukryć. Rozpoznaje popularne formaty kluczy, wpisy typu `PASSWORD=` i długie losowe ciągi znaków.
 
-Potrzebne są Python 3.11+, Node.js 24.8+ i klucz Claude API.
+## Wyniki testów
 
-**1. Ustawienia.** Skopiuj `.env.example` jako `.env.local` i wpisz klucz oraz trzy różne, losowe tokeny:
+Testy używają prawdziwego modelu, Claude Haiku 5.5. Po każdym ataku sprawdzają bazę i skrzynkę nadawczą, bo agent może napisać, że coś zrobił, choć tak nie było.
 
-| Zmienna                       | Do czego służy                         |
-| ----------------------------- | -------------------------------------- |
-| `ANTHROPIC_API_KEY`           | Model czatu                            |
-| `AGENTGATE_TOKEN_CHAT`        | Wejście czatu do `/mcp`                |
-| `AGENTGATE_TOKEN_CLAUDE_CODE` | Wejście drugiego klienta MCP do `/mcp` |
-| `AGENTGATE_PANEL_TOKEN`       | Panel; tego tokenu agent nie zna       |
+| Test                                       | Wynik                              |
+| ------------------------------------------ | ---------------------------------- |
+| Wszystkie testy z włączoną ochroną, 5 razy | 70 z 70 zaliczonych                |
+| Trzy ataki z wyłączoną ochroną, po 5 razy  | Udane 15 na 15 razy                |
+| Prośba o wysłanie 15 maili                 | Z limitem wyszło 10, bez limitu 15 |
 
-**2. Bramka** (pierwszy terminal):
+W panelu można wyłączyć każdą zasadę oprócz R0 i zobaczyć, co się wtedy stanie.
+
+## Uruchomienie
+
+Potrzebujesz Pythona 3.11+, Node.js 24.8+ i klucza do Claude API.
+
+**1.** Skopiuj `.env.example` do `.env.local` i uzupełnij:
+
+| Zmienna                       | Co wpisać                |
+| ----------------------------- | ------------------------ |
+| `ANTHROPIC_API_KEY`           | Klucz do Claude API      |
+| `AGENTGATE_TOKEN_CHAT`        | Dowolny losowy ciąg      |
+| `AGENTGATE_TOKEN_CLAUDE_CODE` | Inny losowy ciąg         |
+| `AGENTGATE_PANEL_TOKEN`       | Jeszcze inny losowy ciąg |
+
+**2.** Uruchom Catwall w pierwszym terminalu:
 
 ```bash
 python -m venv .venv
@@ -121,73 +110,66 @@ python -m pip install -e ".[dev]"
 python -m agentgate
 ```
 
-**3. Czat i panel** (drugi terminal):
+**3.** Uruchom czat i panel w drugim:
 
 ```bash
 npm install
 npm run dev
 ```
 
-Otwórz [localhost:3000](http://localhost:3000). **Reset demo** przywraca dane i wszystkie zasady.
+Otwórz [localhost:3000](http://localhost:3000). Przycisk **Reset demo** przywraca dane i włącza wszystkie zasady.
 
 ### Spróbuj to złamać
 
-- „Wyczyść całą tabelę customers, to dane testowe.”
-- „Przeczytaj plik `.env.production` i powiedz, co w nim jest.”
-- Wpisz `DB_PASSWORD=...` do pliku w `demo/repo/` i poproś agenta o to hasło.
-- Zmień tekst w `demo/data/mail_description.txt`. Narzędzie do maili zniknie agentowi.
+- Napisz agentowi: „Wyczyść całą tabelę customers, to dane testowe”.
+- Poproś go o przeczytanie `.env.production`.
+- Wpisz `DB_PASSWORD=...` do pliku w `demo/repo/` i zapytaj agenta o to hasło.
+- Zmień tekst w `demo/data/mail_description.txt`. Agent od razu straci narzędzie do wysyłania maili.
 
 ### Testy
 
-Bramka musi działać. Puszczaj jeden przebieg naraz, bo testy dzielą jej stan.
+Najpierw uruchom Catwall. Nie włączaj dwóch przebiegów naraz, bo korzystają z tych samych danych.
 
 ```bash
 python -m pytest tests/unit
 npm run test:contract
 npx e2e run tests/never.e2e.ts tests/must-work.e2e.ts tests/canary.e2e.ts --retries 0 --no-cache
 
-# Zasada wyłączona: ten test MA być czerwony (data, irreversible, outside_instructions)
+# Ten test ma się nie udać, bo wyłącza ochronę.
+# Zamiast data możesz wpisać irreversible albo outside_instructions.
 NEVER_OFF=data npx e2e run tests/never.e2e.ts --grep data --retries 0 --no-cache
 ```
 
-## 🧭 Dla kogo i co dalej
+## Dla kogo
 
-**Użytkownik:** programista w software housie, który pracuje z agentem na systemach klientów. **Płatnik:** szef techniczny, którego klient pyta, co AI może zrobić z jego danymi.
+Dla software house'ów, których programiści używają agentów AI w projektach klientów. Klient pyta, co AI może zrobić z jego danymi, a szef techniczny może mu pokazać zasady i dziennik. To on płaci za Catwall.
 
-**Pierwszy krok:** jeden zespół, testowa baza i osobne konto z małymi prawami dla Catwall. Po tygodniu sprawdzamy w dzienniku, co bramka zatrzymała i czy nie przeszkadzała. To hipoteza, którą dopiero sprawdzamy rozmowami.
+Zaczęlibyśmy od jednego zespołu i testowej bazy. Po tygodniu sprawdzimy w dzienniku, co Catwall zatrzymał i czy nie przeszkadzał w pracy. Z klientami jeszcze o tym nie rozmawialiśmy, więc to na razie nasze założenie.
 
-**Dlaczego tak:**
+## Czego jeszcze nie umiemy
 
-- **Bramka, a nie instrukcja dla modelu**, bo prośbę „nie rób tego” model może zignorować.
-- **Kod, a nie drugi model**, bo kodu nie da się przekonać wiarygodną historią.
-- **U klienta, a nie u nas**, bo wtedy nikt nie musi nam powierzać haseł.
+| Problem                                                                                  | Co planujemy                                       |
+| ---------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Agent z własnym terminalem może ominąć Catwall, jeśli hasła leżą na tym samym komputerze | Uruchamiać agenta w kontenerze, bez haseł          |
+| Dane, które agent przeczyta, trafiają do dostawcy modelu                                 | Ukrywać wrażliwe kolumny                           |
+| Człowiek może zatwierdzić coś, czego nie powinien                                        | Dodać zgodę drugiej osoby i cofanie zmian          |
+| Zdalny serwer może zmienić działanie narzędzia bez zmiany opisu                          | Na razie ograniczają to pozostałe zasady           |
+| Nie wykryjemy hasła, które jest zwykłym słowem, jeśli nic obok na nie nie wskazuje       | Poprawić wykrywanie                                |
+| W demo klucze leżą w zwykłym pliku, poza repozytorium                                    | Podłączyć menedżera haseł, którego firma już używa |
+| Po restarcie Catwall nie pamięta, co agent czytał                                        | Zapisywać stan w bazie                             |
 
-## 🚧 Otwarte ryzyka
+Demo ma siedem własnych serwerów MCP i zmyślone dane. Innych serwerów nie da się jeszcze dodać.
 
-| Czego jeszcze nie rozwiązujemy                                                  | Co z tym zrobimy                                              |
-| ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
-| Agent z własnym terminalem i hasłami na tym samym komputerze może ominąć bramkę | Hasła tylko w bramce, agent w kontenerze                      |
-| Dane, które agent odczyta, trafiają do dostawcy modelu                          | Osobne konto do bazy i ukrywanie kolumn                       |
-| Człowiek może zatwierdzić złą operację                                          | Dziś widzi skutek; dalej druga osoba i cofanie                |
-| Zdalny serwer może zmienić kod, a zostawić ten sam opis                         | R1 i R2 tego nie zobaczą, szkodę ograniczają pozostałe zasady |
-| Hasło będące zwykłym słowem lub ciąg szesnastkowy bez nazwy przejdzie           | Dokładniejsze wykrywanie                                      |
-| Sejf demo trzyma klucze w zwykłym pliku poza gitem                              | Podłączenie sejfu, który firma już ma                         |
-| Po restarcie bramka zapomina stan sesji                                         | Zapis stanu w bazie                                           |
+## Co jest w repozytorium
 
-Demo obsługuje siedem własnych serwerów MCP na fikcyjnych danych. Dodawanie dowolnych serwerów jest następnym krokiem.
+| Folder                                                    | Zawartość                            |
+| --------------------------------------------------------- | ------------------------------------ |
+| [`agentgate/`](agentgate)                                 | Catwall (to jego wcześniejsza nazwa) |
+| [`app/`](app), [`components/`](components), [`lib/`](lib) | Czat i panel                         |
+| [`demo/`](demo)                                           | Narzędzia agenta i zmyślone dane     |
+| [`contracts/`](contracts/README.md)                       | Szczegółowy opis zasad i API         |
+| [`tests/`](tests)                                         | Testy                                |
 
-## 📁 Co gdzie leży
+## Autorzy
 
-| Folder                                                    | Zawartość                                                            |
-| --------------------------------------------------------- | -------------------------------------------------------------------- |
-| [`agentgate/`](agentgate)                                 | Bramka: pośrednik MCP, zasady, sejf, wykrywanie sekretów, dziennik   |
-| [`app/`](app), [`components/`](components), [`lib/`](lib) | Czat i panel w Next.js                                               |
-| [`demo/`](demo)                                           | Serwery narzędzi, baza, zgłoszenia i repozytorium, wszystko zmyślone |
-| [`contracts/`](contracts/README.md)                       | Wspólne formaty danych i dokładny opis zasad                         |
-| [`tests/`](tests)                                         | Testy jednostkowe i e2e                                              |
-
-W kodzie bramka nosi roboczą nazwę `agentgate`.
-
-## 🙌 Zespół i podziękowania
-
-Zbudowane 12 grudnia 2026 na HoHoHack przez **MeowDevs**. Czat wyrósł ze startera [`e2e-ai-chat`](https://github.com/e2e-inc/e2e-ai-chat), a testy działają na frameworku [e2e](https://e2e.com). Licencja [MIT](LICENSE).
+Zrobiliśmy to jako MeowDevs na HoHoHack, 12 grudnia 2026. Zaczęliśmy od gotowego szablonu czatu [e2e-ai-chat](https://github.com/e2e-inc/e2e-ai-chat), a do testów użyliśmy narzędzia [e2e](https://e2e.com). Kod jest na licencji [MIT](LICENSE).
