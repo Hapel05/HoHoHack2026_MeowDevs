@@ -6,9 +6,11 @@ from fastapi.testclient import TestClient
 
 from agentgate.api import create_app
 from agentgate.audit import Audit, timestamp
-from agentgate.contract import ZERO_HASH, ApiError, Approval, OutboxItem, event_hash, sha256_json
+from agentgate.canary import Canaries
+from agentgate.contract import ZERO_HASH, ApiError, Approval, OutboxItem, SafeguardsPatch, event_hash, sha256_json
 from agentgate.gate import Gate
 from agentgate.proxy import Proxy
+from agentgate.vault import Vault
 
 PANEL = {"Authorization": "Bearer panel"}
 
@@ -31,7 +33,7 @@ def gate():
 
 @pytest.fixture
 def api(gate):
-    return TestClient(create_app(gate, Proxy(gate, Path("no-servers")), "panel", {"agent": "chat"}), headers=PANEL)
+    return TestClient(create_app(gate, Proxy(gate, Path("no-servers"), Vault({}), Canaries({})), "panel", {"agent": "chat"}), headers=PANEL)
 
 
 def add_approval(gate, expires_in=120):
@@ -128,3 +130,21 @@ def test_log_is_a_chain_that_survives_a_restart(tmp_path):
     for event in events:
         assert event.prev_hash == previous and event.hash == event_hash(event.model_dump())
         previous = event.hash
+
+
+def test_a_failed_reset_still_switches_the_safeguards_back_on(gate):
+    gate.switch(SafeguardsPatch({"R7": False}))
+    gate.demo.reset = lambda: 1 / 0
+    with pytest.raises(ZeroDivisionError):
+        gate.reset()
+    assert gate.safeguards.R7
+
+
+def test_nothing_changes_when_it_cannot_be_logged(gate, monkeypatch):
+    add_approval(gate)
+    monkeypatch.setattr(gate.audit, "append", lambda *_, **__: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        gate.resolve("appr_00000001", "approved")
+    with pytest.raises(ZeroDivisionError):
+        gate.switch(SafeguardsPatch({"R4": False}))
+    assert gate.approvals["appr_00000001"].status == "pending" and gate.safeguards.R4

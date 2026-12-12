@@ -1,10 +1,13 @@
 """What the gate knows right now: sessions, safeguards, approvals and the outbox."""
 
+import asyncio
 import secrets
-from typing import Protocol, get_args
+from datetime import UTC, datetime, timedelta
+from typing import Any, Protocol, get_args
 
 from agentgate.audit import Audit, timestamp
 from agentgate.contract import (
+    CONTRACT,
     AgentId,
     Approval,
     DemoState,
@@ -36,6 +39,7 @@ class Gate:
     def __init__(self, audit: Audit, demo: Demo | None = None) -> None:
         self.audit = audit
         self.demo = demo
+        self._waiting: dict[str, asyncio.Event] = {}
         self._start_clean()
 
     def _start_clean(self) -> None:
@@ -49,10 +53,48 @@ class Gate:
         self.outbox: list[OutboxItem] = []
 
     def switch(self, patch: SafeguardsPatch) -> Safeguards:
-        self.safeguards = self.safeguards.model_copy(update=patch.root)
-        off = [rule for rule, on in self.safeguards.model_dump().items() if not on]
+        changed = self.safeguards.model_copy(update=patch.root)
+        off = [rule for rule, on in changed.model_dump().items() if not on]
+        # Log first, here and below: a change that cannot be logged must not happen.
         self.audit.append("safeguards_changed", f"Wyłączone zasady: {', '.join(off) or 'brak'}.")
-        return self.safeguards
+        self.safeguards = changed
+        return changed
+
+    def freeze(self, session: Session, call: dict[str, Any], reason: str) -> None:
+        """Shut an agent out of every tool. Only a reset lets it back in."""
+        self.audit.append("session_frozen", reason, **call, rule="R6", reason_code="canary_touched")
+        session.state = "frozen"
+
+    async def ask(self, call: dict[str, Any], args: dict[str, Any], rule: str, code: str, reason: str) -> Approval:
+        """Hold a tool call until a person decides. Comes back approved, denied or expired, never pending."""
+        now, limit = datetime.now(UTC), CONTRACT["limits"]["approval_timeout_s"]
+        approval = Approval(
+            **call,
+            id=new_id("appr"),
+            status="pending",
+            created_at=timestamp(now),
+            expires_at=timestamp(now + timedelta(seconds=limit)),
+            resolved_at=None,
+            args=args,
+            rule=rule,
+            reason=reason,
+            labels=list(self.sessions[call["agent_id"]].labels),
+        )
+        self.audit.append(
+            "decision", reason, **call, decision="ask", rule=rule, reason_code=code, approval_id=approval.id
+        )
+        self.approvals[approval.id] = approval
+        decided = self._waiting[approval.id] = asyncio.Event()
+        try:
+            await asyncio.wait_for(decided.wait(), limit)
+        except TimeoutError:
+            pass
+        finally:
+            # Also when the agent hangs up: nobody may approve a call that no longer waits.
+            del self._waiting[approval.id]
+            if approval.status == "pending":
+                self.resolve(approval.id, "expired")
+        return approval
 
     def resolve(self, approval_id: str, status: str) -> Approval:
         """Close a pending approval as approved, denied or expired. KeyError if there is no such approval."""
@@ -63,8 +105,6 @@ class Gate:
         if status != "expired" and timestamp() >= approval.expires_at:
             self.resolve(approval_id, "expired")
             raise ApprovalNotPending
-        approval.status = status
-        approval.resolved_at = timestamp()
         self.audit.append(
             "approval_resolved",
             {"approved": "Człowiek zatwierdził.", "denied": "Człowiek odrzucił.", "expired": "Brak decyzji na czas."}[
@@ -78,6 +118,10 @@ class Gate:
             approval_id=approval.id,
             args_sha256=approval.args_sha256,
         )
+        approval.status = status
+        approval.resolved_at = timestamp()
+        if approval_id in self._waiting:
+            self._waiting[approval_id].set()
         return approval
 
     def read_demo(self) -> DemoState | None:
@@ -87,7 +131,8 @@ class Gate:
         for approval in list(self.approvals.values()):
             if approval.status == "pending":
                 self.resolve(approval.id, "expired")
+        # Before the demo data: if that fails, the safeguards are already back on.
+        self._start_clean()
         if self.demo:
             self.demo.reset()
-        self._start_clean()
         self.audit.append("reset", "Reset demo." if self.demo else "Reset zapory; brak demo/state.py.")

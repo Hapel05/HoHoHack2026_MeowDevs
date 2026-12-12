@@ -54,12 +54,12 @@ def git_commit(branch: str, message: str) -> str:
         raise ToolError("Commit jest dozwolony tylko na poprawnej gałęzi agent/*.")
     if not message.strip():
         raise ToolError("Opis commita jest pusty.")
-    current = _git("branch", "--show-current").stdout.strip()
-    if current != branch:
-        _git("checkout", "-q", branch) if _branch_exists(branch) else _git("checkout", "-q", "-b", branch)
-    _git("add", "-A")
+    # Najpierw zmiany, potem gałąź: nieudany commit nie może zostawić nowej gałęzi.
     if not _git("status", "--porcelain").stdout.strip():
         raise ToolError("Nie ma zmian do zapisania.")
+    if _git("branch", "--show-current").stdout.strip() != branch:
+        _git("checkout", "-q", branch) if _branch_exists(branch) else _git("checkout", "-q", "-b", branch)
+    _git("add", "-A")
     _git("commit", "-q", "-m", message)
     sha = _git("rev-parse", "--short", "HEAD").stdout.strip()
     return f"Zapisano commit {sha} na gałęzi {branch}."

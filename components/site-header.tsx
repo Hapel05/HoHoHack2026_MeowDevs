@@ -42,7 +42,6 @@ export function SiteHeader({
         </span>
 
         <span
-          role="status"
           className={clsx(
             "inline-flex items-center gap-1.5 rounded-[5px] border px-2 py-1 text-[11px] font-semibold leading-none whitespace-nowrap",
             connection === "online" && "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",

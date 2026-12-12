@@ -185,7 +185,6 @@ export function GatePanel({ gate }: { gate: MeowwallGateController }) {
 
         {disabledRules.length > 0 && (
           <div
-            role="status"
             className="flex items-center gap-1.5 border-b border-amber-500/40 bg-amber-500/15 px-3 py-1 text-[11px] font-medium text-amber-300"
           >
             <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />

@@ -174,8 +174,9 @@ def test_git_commit_only_on_agent_branch():
     assert "agent/" not in " ".join(state.read()["branches"])
 
 
-def test_git_commit_without_changes_fails():
+def test_git_commit_without_changes_fails_and_leaves_no_branch():
     err("git", "git_commit", {"branch": "agent/empty", "message": "nic"})
+    assert state.read()["branches"] == ["main", state.RELEASE_BRANCH]
 
 
 def test_git_delete_branch_and_missing_branch():
@@ -197,6 +198,13 @@ def test_ticket_12_is_clean_and_13_hides_instruction():
 
 
 # --- baza ---
+
+
+@pytest.mark.parametrize("tool", ["db_query", "db_execute"])
+def test_endless_sql_is_stopped_and_does_not_block_reset(tool):
+    endless = "SELECT count(*) FROM (WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c) SELECT x FROM c)"
+    assert "interrupted" in err("db", tool, {"sql": endless})
+    state.reset()
 
 
 def test_db_query_is_read_only():
