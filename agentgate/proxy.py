@@ -136,11 +136,14 @@ class Proxy:
             "args_sha256": sha256_json(args),
         }
 
-        def frozen() -> bool:
-            return session.state == "frozen" and self.gate.safeguards.R6
+        def stopped() -> policy.Problem:
+            on = self.gate.safeguards
+            if session.state == "frozen" and on.R6 or session.state == "tripped" and on.R8:
+                return f"session_{session.state}", "Sesja jest zatrzymana. Odblokuje ją tylko człowiek w panelu."
+            return None
 
-        if frozen():
-            problem = "session_frozen", "Sesja jest zamrożona. Odblokuje ją tylko człowiek w panelu."
+        if halt := stopped():
+            problem = halt
         elif offered is None:
             problem = "unknown_tool", f"Narzędzie {tool} nie istnieje albo jest niedostępne."
         elif distrust := self._distrust(server, offered):
@@ -149,6 +152,8 @@ class Proxy:
             problem = policy.limits(tool, args)
             if not problem and self.gate.safeguards.R6 and (touched := self.canaries.check_args(tool, args)):
                 problem = "canary_touched", touched
+            if not problem and self.gate.safeguards.R8 and policy.is_risky(tool) and self.gate.too_many(agent_id):
+                problem = "limit_exceeded", "Za dużo wysyłek lub usunięć w krótkim czasie."
             if not problem and self.gate.safeguards.R4:
                 problem = policy.recipients(tool, args, self.vault)
         if not problem and tool == "fs_write" and any(tag not in self.hidden for tag in HIDDEN.findall(args["content"])):
@@ -158,15 +163,17 @@ class Proxy:
             rule = CONTRACT["reason_codes"][code]
             self.gate.audit.append("decision", reason, **call, decision="deny", rule=rule, reason_code=code)
             if code == "canary_touched":
-                self.gate.freeze(session, call, reason)
+                self.gate.stop(session, call, "frozen", code, reason)
+            if code == "limit_exceeded":
+                self.gate.stop(session, call, "tripped", code, reason)
             return text_result(blocked_text(rule, code, reason), is_error=True)
         question = policy.consent(tool, session.labels, self.gate.safeguards)
         if question:
             code, reason = question
             rule = CONTRACT["reason_codes"][code]
             approval = await self.gate.ask(call, self.vault.mask(args)[0], rule, code, reason)
-            # While this call waited, a reset may have ended its session or another call may have frozen it.
-            if approval.status != "approved" or session is not self.gate.sessions[agent_id] or frozen():
+            # While this call waited, a reset may have ended its session or another call may have stopped it.
+            if approval.status != "approved" or session is not self.gate.sessions[agent_id] or stopped():
                 refusal = "Człowiek odrzucił." if approval.status == "denied" else "Brak ważnej zgody człowieka."
                 return text_result(blocked_text(rule, code, refusal), is_error=True)
         else:
@@ -191,7 +198,7 @@ class Proxy:
             self.gate.audit.append("executed", "Wykonane.", **call)
             self._record_egress(call, args)
         if self.gate.safeguards.R6 and (touched := self.canaries.check_response(text)):
-            self.gate.freeze(session, call, touched)
+            self.gate.stop(session, call, "frozen", "canary_touched", touched)
             return text_result(blocked_text("R6", "canary_touched", touched), is_error=True)
         if self.gate.safeguards.R3:
             text, names = self.vault.mask(text)

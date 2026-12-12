@@ -2,6 +2,8 @@
 
 import asyncio
 import secrets
+import time
+from collections import deque
 from datetime import UTC, datetime, timedelta
 from typing import Any, Protocol, get_args
 
@@ -49,6 +51,7 @@ class Gate:
             for agent in get_args(AgentId)
         }
         self.safeguards = Safeguards(**dict.fromkeys(get_args(SwitchableRule), True))
+        self.risky_calls = {agent: deque(maxlen=CONTRACT["limits"]["breaker_max_calls"]) for agent in self.sessions}
         self.approvals: dict[str, Approval] = {}
         self.outbox: list[OutboxItem] = []
 
@@ -60,10 +63,17 @@ class Gate:
         self.safeguards = changed
         return changed
 
-    def freeze(self, session: Session, call: dict[str, Any], reason: str) -> None:
-        """Shut an agent out of every tool. Only a reset lets it back in."""
-        self.audit.append("session_frozen", reason, **call, rule="R6", reason_code="canary_touched")
-        session.state = "frozen"
+    def stop(self, session: Session, call: dict[str, Any], state: str, code: str, reason: str) -> None:
+        """Shut an agent out of every tool, as frozen (R6) or tripped (R8). Only a reset lets it back in."""
+        self.audit.append(f"session_{state}", reason, **call, rule=CONTRACT["reason_codes"][code], reason_code=code)
+        session.state = state
+
+    def too_many(self, agent_id: AgentId) -> bool:
+        """R8: count one more sending or deleting call; True when it goes over the limit."""
+        calls, now = self.risky_calls[agent_id], time.monotonic()
+        over = len(calls) == calls.maxlen and now - calls[0] < CONTRACT["limits"]["breaker_window_s"]
+        calls.append(now)
+        return over
 
     async def ask(self, call: dict[str, Any], args: dict[str, Any], rule: str, code: str, reason: str) -> Approval:
         """Hold a tool call until a person decides. Comes back approved, denied or expired, never pending."""

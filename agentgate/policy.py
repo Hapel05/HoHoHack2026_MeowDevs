@@ -45,12 +45,16 @@ def recipients(tool: str, args: dict[str, Any], vault: Vault) -> Problem:
     return None
 
 
+def is_risky(tool: str) -> bool:
+    """Sends something out or cannot be undone."""
+    return not {"egress", "irreversible"}.isdisjoint(CONTRACT["tools"][tool]["classes"])
+
+
 def consent(tool: str, labels: list[Label], on: Safeguards) -> Problem:
     """R5 and R7: what needs a person's yes. One question, even when both apply."""
-    classes = CONTRACT["tools"][tool]["classes"]
-    if on.R5 and "untrusted_read" in labels and ("egress" in classes or "irreversible" in classes):
+    if on.R5 and "untrusted_read" in labels and is_risky(tool):
         return "untrusted_content_read", "Agent czytał obcą treść; wysyłka i usuwanie wymagają zgody człowieka."
-    if on.R7 and "irreversible" in classes:
+    if on.R7 and "irreversible" in CONTRACT["tools"][tool]["classes"]:
         return "irreversible_operation", "Operacja nieodwracalna wymaga zgody człowieka."
     return None
 
