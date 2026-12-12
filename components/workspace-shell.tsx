@@ -7,11 +7,11 @@ import { GatePanel } from "@/components/gate-panel";
 import { MascotStrip } from "@/components/mascot-strip";
 import { SiteHeader } from "@/components/site-header";
 import { deriveMascotState } from "@/lib/gate-meta";
-import { useMeowwallGate } from "@/lib/use-meowwall-gate";
+import { useMeowallGate } from "@/lib/use-meowall-gate";
 
 export function WorkspaceShell({ model }: { model: string }) {
   const [chatResetKey, setChatResetKey] = useState(0);
-  const gate = useMeowwallGate();
+  const gate = useMeowallGate();
 
   const chatSession = gate.sessions.find((s) => s.agent_id === "chat");
   const freezeEvent = chatSession
@@ -57,7 +57,7 @@ export function WorkspaceShell({ model }: { model: string }) {
       </main>
 
       <footer className="flex items-center justify-between gap-2 px-4 py-1 text-[10px] text-mw-muted">
-        <span>Meowwall · Your agents. Your rules.</span>
+        <span>Meowall · Your agents. Your rules.</span>
         <span className="font-mono">
           {gate.connection === "online" ? "Live MCP gateway · /api/gate/*" : "Gateway disconnected"}
         </span>

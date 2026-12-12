@@ -7,7 +7,7 @@ import { useSyncExternalStore } from "react";
 import { EventLogSection } from "@/components/event-log";
 import type { Approval, Session } from "@/lib/agentgate-contract";
 import { RULE_LABELS, SWITCHABLE_RULES } from "@/lib/gate-meta";
-import type { MeowwallGateController } from "@/lib/use-meowwall-gate";
+import type { MeowallGateController } from "@/lib/use-meowall-gate";
 
 const subscribe = () => () => {};
 
@@ -43,7 +43,7 @@ function approvalChip(status: Approval["status"]): { label: string; className: s
   return { label: "Expired", className: "border border-slate-700 bg-slate-800/70 text-zinc-400" };
 }
 
-export function GatePanel({ gate }: { gate: MeowwallGateController }) {
+export function GatePanel({ gate }: { gate: MeowallGateController }) {
   const hydrated = useHydrated();
   const {
     connection,

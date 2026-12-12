@@ -20,7 +20,7 @@ export function SiteHeader({
         <span className="inline-flex shrink-0 items-center justify-center rounded-[7px] border border-slate-500/35 bg-[#96ABC6]/80 px-1.5 py-0.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/meowwall/logo-mark-holiday.svg"
+            src="/meowall/logo-mark-holiday.svg"
             alt=""
             aria-hidden="true"
             width={28}
@@ -30,9 +30,9 @@ export function SiteHeader({
         </span>
         <span
           className="font-display text-[22px] leading-none font-extrabold tracking-[-0.055em] text-zinc-100 select-none"
-          aria-label="Meowwall"
+          aria-label="Meowall"
         >
-          meowwall.
+          meowall.
         </span>
       </div>
 

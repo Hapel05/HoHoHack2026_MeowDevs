@@ -37,7 +37,7 @@ function getEventsSinceLastReset(events: GateEvent[]): GateEvent[] {
 }
 
 /**
- * Derives the Meowwall mascot expression strictly from real backend data.
+ * Derives the Meowall mascot expression strictly from real backend data.
  * Priority: offline/error -> locked session (R6/R8) -> disabled safeguards -> pending approval -> recent blocked/allowed event -> active patrol.
  */
 export function deriveMascotState({
@@ -57,20 +57,20 @@ export function deriveMascotState({
 }): MascotState {
   if (connection === "loading") {
     return {
-      asset: "/meowwall/cat-off-duty.svg",
-      alt: "Meowwall connecting to gateway",
+      asset: "/meowall/cat-off-duty.svg",
+      alt: "Meowall connecting to gateway",
       headline: "Connecting…",
-      subtitle: "Querying live Meowwall gateway status on /api/gate/*",
+      subtitle: "Querying live Meowall gateway status on /api/gate/*",
       tone: "neutral",
     };
   }
 
   if (connection === "offline" || connection === "error") {
     return {
-      asset: "/meowwall/cat-off-duty.svg",
-      alt: "Meowwall gateway unavailable",
+      asset: "/meowall/cat-off-duty.svg",
+      alt: "Meowall gateway unavailable",
       headline: connection === "offline" ? "Gateway offline." : "Gateway auth error.",
-      subtitle: bannerError ?? "Protection state unconfirmed — unable to reach Meowwall backend",
+      subtitle: bannerError ?? "Protection state unconfirmed — unable to reach Meowall backend",
       tone: "bad",
     };
   }
@@ -80,8 +80,8 @@ export function deriveMascotState({
 
   if (frozenSession) {
     return {
-      asset: "/meowwall/cat-lockdown.svg",
-      alt: "Meowwall lockdown",
+      asset: "/meowall/cat-lockdown.svg",
+      alt: "Meowall lockdown",
       headline: "Not on my watch.",
       subtitle: `Canary triggered · ${frozenSession.agent_id} session ${frozenSession.id} locked (R6)`,
       tone: "bad",
@@ -93,8 +93,8 @@ export function deriveMascotState({
 
   if (trippedSession) {
     return {
-      asset: "/meowwall/cat-blocked.svg",
-      alt: "Meowwall rate limit tripped",
+      asset: "/meowall/cat-blocked.svg",
+      alt: "Meowall rate limit tripped",
       headline: "Nice try.",
       subtitle: `Rate limit tripped · ${trippedSession.agent_id} session ${trippedSession.id} halted (R8)`,
       tone: "bad",
@@ -104,8 +104,8 @@ export function deriveMascotState({
   const disabledRules = safeguards ? SWITCHABLE_RULES.filter((rule) => !safeguards[rule]) : [];
   if (disabledRules.length > 0) {
     return {
-      asset: "/meowwall/cat-off-duty.svg",
-      alt: "Meowwall safeguards disabled",
+      asset: "/meowall/cat-off-duty.svg",
+      alt: "Meowall safeguards disabled",
       headline: "Off duty.",
       subtitle: `Safeguards disabled: ${disabledRules.join(", ")} — gateway protection reduced`,
       tone: "warn",
@@ -116,8 +116,8 @@ export function deriveMascotState({
   if (pendingApprovals.length > 0) {
     const newest = pendingApprovals[0];
     return {
-      asset: "/meowwall/cat-approval.svg",
-      alt: "Meowwall awaiting human approval",
+      asset: "/meowall/cat-approval.svg",
+      alt: "Meowall awaiting human approval",
       headline: "Your call.",
       subtitle: `Human approval required · ${newest.rule} on ${newest.tool} (${pendingApprovals.length} pending)`,
       tone: "warn",
@@ -147,8 +147,8 @@ export function deriveMascotState({
 
     if (isBlocked) {
       return {
-        asset: "/meowwall/cat-blocked.svg",
-        alt: "Meowwall blocked action",
+        asset: "/meowall/cat-blocked.svg",
+        alt: "Meowall blocked action",
         headline: "Nice try.",
         subtitle: `${latest.rule ? `${latest.rule} · ` : ""}${latest.reason || latest.reason_code || "Action blocked by gateway policy"}`,
         tone: "bad",
@@ -157,8 +157,8 @@ export function deriveMascotState({
 
     if (latest.decision === "allow" || latest.kind === "executed") {
       return {
-        asset: "/meowwall/cat-happy.svg",
-        alt: "Meowwall allowed tool call",
+        asset: "/meowall/cat-happy.svg",
+        alt: "Meowall allowed tool call",
         headline: "All clear.",
         subtitle: `${latest.tool ?? latest.kind} allowed by policy${latest.would_block ? " (observe mode · would_block)" : ""}`,
         tone: "good",
@@ -167,8 +167,8 @@ export function deriveMascotState({
   }
 
   return {
-    asset: "/meowwall/cat-neutral.svg",
-    alt: "Meowwall on patrol",
+    asset: "/meowall/cat-neutral.svg",
+    alt: "Meowall on patrol",
     headline: "On patrol.",
     subtitle: "Gateway protection active · 8/8 safeguards enforced on /mcp",
     tone: "good",

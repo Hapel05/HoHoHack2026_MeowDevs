@@ -22,7 +22,7 @@ import type { ConnectionState, SwitchableRule } from "@/lib/gate-meta";
 
 const POLL_INTERVAL_MS = 1000;
 
-export type MeowwallGateController = {
+export type MeowallGateController = {
   connection: ConnectionState;
   bannerError: string | null;
   actionError: string | null;
@@ -43,7 +43,7 @@ export type MeowwallGateController = {
   dismissActionError: () => void;
 };
 
-export function useMeowwallGate(): MeowwallGateController {
+export function useMeowallGate(): MeowallGateController {
   const [connection, setConnection] = useState<ConnectionState>("loading");
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -80,7 +80,7 @@ export function useMeowwallGate(): MeowwallGateController {
       const coreResponses = [eventsRes, approvalsRes, safeguardsRes, sessionsRes, outboxRes];
       if (coreResponses.some((res) => res.status === 503)) {
         setConnection("offline");
-        setBannerError("Meowwall backend offline (HTTP 503). Retrying every 1s.");
+        setBannerError("Meowall backend offline (HTTP 503). Retrying every 1s.");
         return;
       }
 

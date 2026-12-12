@@ -59,7 +59,7 @@ export function MascotStrip({
           >
             {mascot.headline}
           </h1>
-          <span className="font-mono text-[11px] text-zinc-400">Meowwall MCP Gateway</span>
+          <span className="font-mono text-[11px] text-zinc-400">Meowall MCP Gateway</span>
         </div>
         <p className="truncate text-[12px] text-zinc-400" title={mascot.subtitle}>
           {mascot.subtitle}

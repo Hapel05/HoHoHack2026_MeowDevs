@@ -29,7 +29,7 @@ function useHydrated(): boolean {
 }
 
 function isBlockedMessage(text: string): boolean {
-  return text.includes("AgentGate blocked:") || text.includes("MeowWall blocked:") || text.includes("Meowwall blocked:");
+  return text.includes("AgentGate blocked:") || text.includes("Meowall blocked:");
 }
 
 function extractToolOutputText(output: unknown): { text: string; isBlocked: boolean } {
@@ -139,7 +139,7 @@ export function Chat({
               <div className="my-auto flex flex-col gap-1.5 rounded-[8px] border border-mw-border bg-mw-canvas px-3.5 py-3">
                 <p className="text-[13px] font-semibold text-mw-ink">Ready for coding tasks via /mcp</p>
                 <p className="text-[12px] text-mw-muted">
-                  Every tool call from this coding agent passes through Meowwall. Policy blocks, human approvals, and
+                  Every tool call from this coding agent passes through Meowall. Policy blocks, human approvals, and
                   outbox deliveries appear live in the security console on the right.
                 </p>
                 {chatSession && (
@@ -169,7 +169,7 @@ export function Chat({
                 className="flex items-center justify-between gap-2 rounded-[8px] border border-rose-500/50 bg-rose-500/15 px-3 py-2"
               >
                 <p className="text-[12px] text-rose-300">
-                  Request to /api/chat failed. Check ANTHROPIC_API_KEY and the Meowwall backend connection.
+                  Request to /api/chat failed. Check ANTHROPIC_API_KEY and the Meowall backend connection.
                 </p>
                 <button
                   type="button"
@@ -255,8 +255,8 @@ function LockdownPanel({
       <span className="inline-flex items-center justify-center overflow-hidden rounded-[12px] border border-slate-500/35 bg-[#96ABC6]/80 px-3 pt-2.5 pb-1.5">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/meowwall/cat-lockdown.svg"
-          alt="Meowwall canary lockdown"
+          src="/meowall/cat-lockdown.svg"
+          alt="Meowall canary lockdown"
           width={124}
           height={96}
           className="mw-lockdown-cat -mb-3 h-[96px] w-[124px] object-contain [clip-path:inset(0_0_13%_0)]"
@@ -268,7 +268,7 @@ function LockdownPanel({
       </h3>
       <p className="mt-1 text-[13px] font-bold text-rose-300">Canary triggered. Agent session locked.</p>
       <p className="mt-1 text-[12px] text-zinc-400">
-        Further tool calls through Meowwall are blocked for this session.
+        Further tool calls through Meowall are blocked for this session.
       </p>
 
       <dl className="mt-3.5 w-full divide-y divide-mw-border rounded-[8px] border border-mw-border bg-[#0B0F18] px-3 text-left text-[12px]">
