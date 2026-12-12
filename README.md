@@ -185,5 +185,10 @@ Demo ma siedem własnych serwerów MCP i zmyślone dane. Innych serwerów nie da
 | [`tests/`](tests)                                         | Testy                                |
 
 ## Autorzy
+Catwall stworzyliśmy podczas hackathonu HoHoHack, 12 grudnia 2026 roku, jako zespół MeowDevs w składzie:
+- Weronika Gruszka
+- Weronika Michalska
+- Kacper Majza
+Punktem wyjścia dla naszego projektu był szablon czatu e2e-ai-chat. Do przeprowadzenia testów wykorzystaliśmy narzędzie e2e.
 
-Zrobiliśmy to jako MeowDevs na HoHoHack, 12 grudnia 2026. Zaczęliśmy od gotowego szablonu czatu [e2e-ai-chat](https://github.com/e2e-inc/e2e-ai-chat), a do testów użyliśmy narzędzia [e2e](https://e2e.com). Kod jest na licencji [MIT](LICENSE).
+Kod źródłowy projektu udostępniamy na licencji MIT.
