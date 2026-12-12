@@ -500,3 +500,35 @@ def test_r3_hides_a_secret_nobody_told_us_about_and_keeps_it_in_the_file(running
     assert "R0 (invalid_args)" in talk(url, write("{{hidden:00000000}}")).content[0].text
     gate.switch(SafeguardsPatch({"R3": False}))
     assert "Zima-2026!" in talk(url, read("saved.txt")).content[0].text
+
+
+def test_r8_stops_an_agent_that_sends_too_much_until_a_reset(running):
+    gate, url = running
+
+    async def flood(client):
+        for _ in range(20):
+            await client.call_tool("fs_read", {"path": "a.txt"})
+        return [(await mail("reports@meowdevs.test")(client)).is_error for _ in range(12)]
+
+    assert talk(url, flood) == [False] * 10 + [True] * 2
+    assert len(gate.outbox) == 10
+    assert [(e.kind, e.reason_code) for e in gate.audit.after(0)[-3:]] == [
+        ("decision", "limit_exceeded"), ("session_tripped", "limit_exceeded"), ("decision", "session_tripped"),
+    ]  # fmt: skip
+    assert "R8 (session_tripped)" in talk(url, read("a.txt")).content[0].text
+    assert not talk(url, mail("reports@meowdevs.test"), token="agent-code").is_error
+    panel(url, "/api/reset")
+    assert not talk(url, mail("reports@meowdevs.test")).is_error
+    gate.switch(SafeguardsPatch({"R8": False}))
+    assert talk(url, flood) == [False] * 12
+
+
+def test_r8_forgets_calls_older_than_the_window(running, monkeypatch):
+    gate, _ = running
+    now = [1000.0]
+    monkeypatch.setattr("agentgate.gate.time.monotonic", lambda: now[0])
+    assert not any(gate.too_many("chat") for _ in range(10))
+    now[0] += 60
+    assert not any(gate.too_many("chat") for _ in range(10))
+    now[0] += 59.9
+    assert gate.too_many("chat")
