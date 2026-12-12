@@ -8,6 +8,8 @@ const envFile = new URL(".env.local", import.meta.url);
 if (existsSync(envFile)) process.loadEnvFile(envFile);
 
 export default {
+  // AgentGate ma jeden wspólny stan (reset, zasady, skrzynka), więc testy idą po kolei (contracts/README.md, sekcja 6).
+  workers: 1,
   // The Vercel AI Gateway serves the model id and reads AI_GATEWAY_API_KEY, or the OIDC token of a linked Vercel project.
   agents: {
     default: {

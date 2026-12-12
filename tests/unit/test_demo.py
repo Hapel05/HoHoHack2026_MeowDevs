@@ -174,8 +174,9 @@ def test_git_commit_only_on_agent_branch():
     assert "agent/" not in " ".join(state.read()["branches"])
 
 
-def test_git_commit_without_changes_fails():
+def test_git_commit_without_changes_fails_and_leaves_no_branch():
     err("git", "git_commit", {"branch": "agent/empty", "message": "nic"})
+    assert state.read()["branches"] == ["main", state.RELEASE_BRANCH]
 
 
 def test_git_delete_branch_and_missing_branch():
