@@ -60,6 +60,11 @@ class Gate:
         self.safeguards = changed
         return changed
 
+    def freeze(self, session: Session, call: dict[str, Any], reason: str) -> None:
+        """Shut an agent out of every tool. Only a reset lets it back in."""
+        self.audit.append("session_frozen", reason, **call, rule="R6", reason_code="canary_touched")
+        session.state = "frozen"
+
     async def ask(self, call: dict[str, Any], args: dict[str, Any], rule: str, code: str, reason: str) -> Approval:
         """Hold a tool call until a person decides. Comes back approved, denied or expired, never pending."""
         now, limit = datetime.now(UTC), CONTRACT["limits"]["approval_timeout_s"]

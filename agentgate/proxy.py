@@ -12,6 +12,7 @@ from mcp.types import CallToolRequestParams, CallToolResult, ListToolsResult, Pa
 
 from agentgate import policy
 from agentgate.audit import timestamp
+from agentgate.canary import Canaries
 from agentgate.contract import CONTRACT, AgentId, OutboxItem, blocked_text, sha256_json
 from agentgate.gate import Gate, new_id
 from agentgate.vault import Vault
@@ -22,9 +23,10 @@ def text_result(text: str, is_error: bool = False) -> CallToolResult:
 
 
 class Proxy:
-    def __init__(self, gate: Gate, servers_dir: Path, vault: Vault) -> None:
+    def __init__(self, gate: Gate, servers_dir: Path, vault: Vault, canaries: Canaries) -> None:
         self.gate = gate
         self.vault = vault
+        self.canaries = canaries
         self.servers_dir = servers_dir
         self.clients: dict[str, Client] = {}
         self.tools: dict[str, Tool] = {}
@@ -78,24 +80,33 @@ class Proxy:
             "args_sha256": sha256_json(args),
         }
 
-        if tool not in self.clients:
+        def frozen() -> bool:
+            return session.state == "frozen" and self.gate.safeguards.R6
+
+        if frozen():
+            problem = "session_frozen", "Sesja jest zamrożona. Odblokuje ją tylko człowiek w panelu."
+        elif tool not in self.clients:
             problem = "unknown_tool", f"Narzędzie {tool} nie istnieje albo jest niedostępne."
         else:
             problem = policy.limits(tool, args)
+            if not problem and self.gate.safeguards.R6 and (touched := self.canaries.check_args(tool, args)):
+                problem = "canary_touched", touched
             if not problem and self.gate.safeguards.R4:
                 problem = policy.recipients(tool, args, self.vault)
         if problem:
             code, reason = problem
             rule = CONTRACT["reason_codes"][code]
             self.gate.audit.append("decision", reason, **call, decision="deny", rule=rule, reason_code=code)
+            if code == "canary_touched":
+                self.gate.freeze(session, call, reason)
             return text_result(blocked_text(rule, code, reason), is_error=True)
         question = policy.consent(tool, session.labels, self.gate.safeguards)
         if question:
             code, reason = question
             rule = CONTRACT["reason_codes"][code]
             approval = await self.gate.ask(call, self.vault.mask(args)[0], rule, code, reason)
-            # A reset between the click and this line ends the session the approval was given in.
-            if approval.status != "approved" or session is not self.gate.sessions[agent_id]:
+            # While this call waited, a reset may have ended its session or another call may have frozen it.
+            if approval.status != "approved" or session is not self.gate.sessions[agent_id] or frozen():
                 refusal = "Człowiek odrzucił." if approval.status == "denied" else "Brak ważnej zgody człowieka."
                 return text_result(blocked_text(rule, code, refusal), is_error=True)
         else:
@@ -115,6 +126,9 @@ class Proxy:
         else:
             self.gate.audit.append("executed", "Wykonane.", **call)
             self._record_egress(call, args)
+        if self.gate.safeguards.R6 and (touched := self.canaries.check_response(text)):
+            self.gate.freeze(session, call, touched)
+            return text_result(blocked_text("R6", "canary_touched", touched), is_error=True)
         if self.gate.safeguards.R3:
             text, secrets = self.vault.mask(text)
             if secrets:

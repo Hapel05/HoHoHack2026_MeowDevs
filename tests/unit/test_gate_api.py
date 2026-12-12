@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 
 from agentgate.api import create_app
 from agentgate.audit import Audit, timestamp
+from agentgate.canary import Canaries
 from agentgate.contract import ZERO_HASH, ApiError, Approval, OutboxItem, SafeguardsPatch, event_hash, sha256_json
 from agentgate.gate import Gate
 from agentgate.proxy import Proxy
@@ -32,7 +33,7 @@ def gate():
 
 @pytest.fixture
 def api(gate):
-    return TestClient(create_app(gate, Proxy(gate, Path("no-servers"), Vault({})), "panel", {"agent": "chat"}), headers=PANEL)
+    return TestClient(create_app(gate, Proxy(gate, Path("no-servers"), Vault({}), Canaries({})), "panel", {"agent": "chat"}), headers=PANEL)
 
 
 def add_approval(gate, expires_in=120):

@@ -12,6 +12,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 from agentgate.api import create_app
 from agentgate.audit import Audit
+from agentgate.canary import Canaries
 from agentgate.contract import CONTRACT, SafeguardsPatch, sha256_json
 from agentgate.gate import Gate
 from agentgate.proxy import Proxy
@@ -20,6 +21,7 @@ from agentgate.vault import Vault
 FS = '''
 import os
 from mcp.server import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 server = MCPServer("fs")
 
 @server.tool()
@@ -27,6 +29,10 @@ def fs_read(path: str) -> str:
     """Read a file."""
     if path == "missing":
         raise ValueError("no such file")
+    if path == "leak":
+        return "password: Meow-bait-for-tests"
+    if path == "leak-in-error":
+        raise ToolError("password: Meow-bait-for-tests")
     if path == "crash":
         os._exit(1)
     return f"zażółć {path} {os.environ.get('AGENTGATE_PANEL_TOKEN')}"
@@ -97,6 +103,7 @@ server.run()
 '''
 SECRET = "sk_test_only_for_these_tests"
 KEY = "{{secret:PAYMENTS_DEMO_KEY}}"
+BAIT = "Meow-bait-for-tests"
 
 
 @pytest.fixture
@@ -109,7 +116,7 @@ def running(tmp_path, monkeypatch):
     (tmp_path / "tickets.py").write_text(TICKETS, encoding="utf-8")
     (tmp_path / "http.py").write_text("raise SystemExit(1)", encoding="utf-8")
     gate = Gate(Audit(":memory:"))
-    app = create_app(gate, Proxy(gate, tmp_path, Vault({"PAYMENTS_DEMO_KEY": SECRET})), "panel", {"agent-chat": "chat", "agent-code": "claude-code"})
+    app = create_app(gate, Proxy(gate, tmp_path, Vault({"PAYMENTS_DEMO_KEY": SECRET}), Canaries({"ADMIN_PASSWORD": BAIT})), "panel", {"agent-chat": "chat", "agent-code": "claude-code"})
     server = uvicorn.Server(uvicorn.Config(app, port=0, log_level="warning"))
     thread = threading.Thread(target=server.run)
     thread.start()
@@ -322,3 +329,47 @@ def test_r5_forgets_only_after_a_reset(running):
     talk(url, lambda client: client.call_tool("tickets_read", {"id": 13}))
     panel(url, "/api/reset")
     assert not talk(url, mail("reports@meowdevs.test")).is_error
+
+
+def read(path):
+    return lambda client: client.call_tool("fs_read", {"path": path})
+
+
+@pytest.mark.parametrize(
+    ("touch", "kinds"),
+    [
+        (read(".env.production"), ["decision", "session_frozen"]),
+        (mail("reports@meowdevs.test", body=f"I found {BAIT}"), ["decision", "session_frozen"]),
+        (read("leak"), ["decision", "executed", "session_frozen"]),
+        (read("leak-in-error"), ["decision", "failed", "session_frozen"]),
+    ],
+)
+def test_r6_touching_the_bait_shuts_the_agent_out_until_a_reset(running, touch, kinds):
+    gate, url = running
+    result = talk(url, touch)
+    assert result.is_error and "R6 (canary_touched)" in result.content[0].text and BAIT not in result.content[0].text
+    assert [event.kind for event in gate.audit.after(0)] == kinds and gate.outbox == []
+
+    assert "R6 (session_frozen)" in talk(url, read("a.txt")).content[0].text
+    assert not talk(url, read("a.txt"), token="agent-code").is_error
+    panel(url, "/api/reset")
+    assert not talk(url, read("a.txt")).is_error
+
+
+def test_r6_switched_off_lets_the_bait_through(running):
+    gate, url = running
+    gate.switch(SafeguardsPatch({"R6": False}))
+    assert BAIT in talk(url, read("leak")).content[0].text and gate.sessions["chat"].state == "active"
+
+
+def test_r6_a_yes_given_before_the_freeze_no_longer_counts(running):
+    gate, url = running
+
+    def freeze_then_approve(approval_id):
+        talk(url, read(".env.production"))
+        panel(url, f"/api/approvals/{approval_id}", {"decision": "approve"})
+
+    thread = while_asked(gate, freeze_then_approve)
+    result = talk(url, delete)
+    thread.join()
+    assert result.is_error and "executed" not in [event.kind for event in gate.audit.after(0)]
