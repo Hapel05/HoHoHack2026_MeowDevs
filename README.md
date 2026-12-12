@@ -1,8 +1,8 @@
-# Meowall
+# Catwall
 
 **Zapora MCP (Model Context Protocol) dla agentów kodujących.**
 
-Meowall stoi między agentem AI a jego narzędziami (plikami, gitem, bazą danych, zgłoszeniami, pocztą, HTTP i płatnościami). Wszystkie decyzje zapadają w deterministycznym kodzie poza modelem: agent nie widzi wartości sekretów, nie wykona operacji nieodwracalnej ani wysyłki po obcej treści bez zgody człowieka, a po dotknięciu przynęty (kanarka) jego sesja zostaje zamrożona.
+Catwall stoi między agentem AI a jego narzędziami (plikami, gitem, bazą danych, zgłoszeniami, pocztą, HTTP i płatnościami). Wszystkie decyzje zapadają w deterministycznym kodzie poza modelem: agent nie widzi wartości sekretów, nie wykona operacji nieodwracalnej ani wysyłki po obcej treści bez zgody człowieka, a po dotknięciu przynęty (kanarka) jego sesja zostaje zamrożona.
 
 Wszystkie usługi, bazy i dane w demo działają wyłącznie lokalnie na fikcyjnych danych — nic nie wychodzi do internetu.
 
@@ -13,7 +13,7 @@ Wszystkie usługi, bazy i dane w demo działają wyłącznie lokalnie na fikcyjn
               \                          /
                +--------> /mcp <--------+
                            |
-                  Meowall (Python / FastAPI)
+                  Catwall (Python / FastAPI)
            [ Zasady R0–R8 | Sejf | Kanarki | Dziennik ]
                    /                     \
        Serwery demo MCP              Panel Next.js
@@ -67,7 +67,7 @@ Wymagane zmienne w `.env.local`:
 | Zmienna | Przeznaczenie |
 | --- | --- |
 | `AI_GATEWAY_API_KEY` | Klucz Vercel AI Gateway dla modelu czatu i testów |
-| `AGENTGATE_URL` | Adres backendu Meowall (domyślnie `http://127.0.0.1:8000`) |
+| `AGENTGATE_URL` | Adres backendu Catwall (domyślnie `http://127.0.0.1:8000`) |
 | `AGENTGATE_TOKEN_CHAT` | Token Bearer dla czatu Next.js (otwiera wyłącznie `/mcp`) |
 | `AGENTGATE_TOKEN_CLAUDE_CODE` | Token Bearer dla drugiego klienta MCP (otwiera wyłącznie `/mcp`) |
 | `AGENTGATE_PANEL_TOKEN` | Token Bearer dla panelu (otwiera wyłącznie `/api/*`; znany tylko serwerowi Next.js i testom) |
@@ -76,7 +76,7 @@ Wymagane zmienne w `.env.local`:
 
 > `.env.local`, `config/secrets.yaml`, `config/canaries.yaml` oraz bazy `*.sqlite*` są ignorowane przez `.gitignore` — nigdy nie commituj sekretów do repozytorium.
 
-### 2. Backend Meowall (terminal 1)
+### 2. Backend Catwall (terminal 1)
 
 ```bash
 python3 -m venv .venv
