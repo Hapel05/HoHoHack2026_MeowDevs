@@ -84,8 +84,8 @@ def create_app(gate: Gate, proxy: Proxy, panel_token: str, agent_tokens: dict[st
 
     # Every handler is async: they share the event loop with tool calls, so no state changes mid-request.
     @api.get("/events")
-    async def events(after: Annotated[int, Query(ge=0)] = 0) -> c.EventsResponse:
-        return c.EventsResponse(events=gate.audit.after(after))
+    async def events(after: Annotated[int | None, Query(ge=0)] = None) -> c.EventsResponse:
+        return c.EventsResponse(events=gate.audit.latest() if after is None else gate.audit.after(after))
 
     @api.get("/approvals")
     async def approvals() -> c.ApprovalsResponse:

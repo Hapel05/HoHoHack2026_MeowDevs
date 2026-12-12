@@ -40,6 +40,7 @@ def load_demo() -> Demo | None:
 
 
 SERVERS_DIR = Path("demo/servers").resolve()
+DATABASE = Path("demo/data/meowshop.sqlite").resolve()
 
 
 def pin() -> None:
@@ -57,7 +58,7 @@ def main() -> None:
     gate = Gate(Audit("agentgate.sqlite"), load_demo())
     app = create_app(
         gate,
-        Proxy(gate, SERVERS_DIR, Vault.load(), Canaries.load(), pins.load()),
+        Proxy(gate, SERVERS_DIR, Vault.load(), Canaries.load(), pins.load(), DATABASE),
         panel_token=os.environ["AGENTGATE_PANEL_TOKEN"],
         agent_tokens={os.environ[name]: agent for name, agent in TOKENS.items()},
     )

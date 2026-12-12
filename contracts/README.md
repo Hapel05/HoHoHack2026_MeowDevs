@@ -36,6 +36,7 @@ Przeglądarka rozmawia z `/api/gate/*` w Next.js, a ten przekazuje żądanie do 
 
 ## 2. Wspólne reguły zapisu
 
+- `GET /api/events` bez `after` oddaje 200 najnowszych zdarzeń, z `after` kolejne 200 od podanego numeru.
 - Nazwy pól: `snake_case`. Wszystkie pola są zawsze obecne; brak wartości to `null`. Wyjątkiem jest `POST /api/safeguards`, gdzie wystarczy wysłać zmieniane zasady.
 - Nadmiarowe pola są błędem, także w testach.
 - Czas: UTC z milisekundami, np. `2026-12-12T14:03:21.512Z`.
@@ -163,6 +164,7 @@ Tryb ustawia `AGENTGATE_MODE` przy starcie: `enforce` (domyślny, demo i testy) 
 ### Zgoda
 
 - Wywołanie narzędzia czeka najwyżej 120 s. Brak decyzji to `expired` i odmowa.
+- Przy `db_execute` pole `reason` zaczyna się od skutku, np. „Skutek: usunie 5 z 5 wierszy w tabeli customers.”. Zapora liczy go na kopii bazy w pamięci, a nie pyta o to agenta. To stan z chwili pytania.
 - Zgoda dotyczy dokładnie tych argumentów i działa raz. Wykonujemy argumenty zapisane w zgodzie.
 - Żeby czat nie przerwał czekania, trasa `/api/chat` ma `maxDuration = 180`, a limit klienta MCP wynosi co najmniej 130 s.
 - Po odmowie lub wygaśnięciu agent dostaje zasadę i kod, które wywołały pytanie.
