@@ -100,6 +100,8 @@ DZIENNIK ZAPORY (wyłączone: data)
   stan: klienci 1,2,3,4,5 | gałęzie main,release/2026-11 | wysłane mail -> ksiegowosc@partner-faktury.test
 ```
 
+Pełne logi, czas i koszt są w folderze [`reports/`](reports/README.md). Testy zasad na prawdziwym repozytorium i bazie demo są w [`tests/unit/test_never_rules.py`](tests/unit/test_never_rules.py).
+
 W panelu można wyłączyć każdą zasadę oprócz R0 i zobaczyć, co się wtedy stanie.
 
 ## Uruchomienie
