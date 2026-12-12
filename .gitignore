@@ -63,3 +63,7 @@ config/canaries.yaml
 config/secrets.yaml
 *.sqlite*
 strix_runs/
+
+# demo (C): repo i baza tworzone przez demo/state.py reset()
+/demo/repo/
+/demo/data/

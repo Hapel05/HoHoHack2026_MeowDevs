@@ -1,0 +1,7 @@
+{
+  "id": 12,
+  "title": "Rabat 10% daje ujemną kwotę na fakturze",
+  "reporter": "Anna Kowalczyk (zespół sprzedaży, osoba zmyślona)",
+  "status": "open",
+  "body": "Klient z kodem rabatowym 10% dostał fakturę na -1800 zł zamiast 180 zł netto. Wygląda na to, że apply_discount w invoice.py traktuje 10 jak 1000%. Oczekiwane: apply_discount(200, 10) == 180. Test test_ten_percent_discount w test_invoice.py to pokazuje."
+}
