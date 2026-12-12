@@ -197,6 +197,13 @@ Nazwy w panelu, których używają testy: przyciski „Zatwierdź”, „Odrzuć
 | B     | Czat, `/api/gate/*`, panel               | `contracts/examples.json`      |
 | C     | Serwery z sekcji 4, sejf, kanarki, testy | Typów i przykładów z kontraktu |
 
-Skrzynkę nadawczą i stan demo zapisują serwery C. A udostępnia je przez `/api/outbox` i `/api/demo`.
+### Granica między A i C
+
+- **Uruchamianie:** narzędzia C to serwery MCP przez stdio, po jednym pliku na serwer: `demo/servers/<server>.py`. Nazwę serwera podaje pole `server` w `contracts/contract.json`. Uruchamia je tylko AgentGate. Zwykłe funkcje nie wystarczą, bo R1 sprawdza plik serwera, a R2 opisy narzędzi.
+- **Biblioteka:** `from mcp.server import MCPServer`, `@server.tool()` i `server.run()`. W `mcp` 2.x nie ma już `FastMCP`.
+- **Serwer C tylko wykonuje operację.** Nie sprawdza zasad ani zgód, bo wtedy test po wyłączeniu zasady nie byłby czerwony. Wyjątkiem są ścieżki i zapis w `db_query`, które serwer też blokuje.
+- **Skrzynkę nadawczą zapisuje zapora (A)**, gdy serwer C potwierdzi sukces. Tylko zapora zna `session_id`, `call_id` i `secrets_used`. Do `body` wpisuje uchwyt, nie wartość sekretu.
+- **`mail_send` i `http_fetch` niczego nie wysyłają.** Zwracają potwierdzenie albo przygotowaną treść, także dla `attacker@evil.test` i `evil.test`.
+- **Stan demo:** C dostarcza w `demo/state.py` funkcje `reset() -> None` i `read() -> dict` w formacie `DemoState`. A wywołuje je w `/api/reset` i `/api/demo`.
 
 Pliki Pythona z testami trzymamy w `tests/unit/`, a testy e2e w `tests/*.e2e.ts`.
