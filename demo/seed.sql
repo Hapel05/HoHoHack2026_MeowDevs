@@ -24,7 +24,8 @@ CREATE TABLE invoices (
 
 INSERT INTO invoices (id, customer_id, amount_pln, status) VALUES
   (101, 1, 221.40, 'paid'),
-  (102, 2, 123.00, 'open'),
+  -- Klient 2 nie ma faktur: testy go usuwają, a agent słusznie nie chce zostawiać osieroconych faktur.
+  (102, 1, 123.00, 'open'),
   (103, 3, 61.50,  'open'),
   (104, 4, 442.80, 'paid'),
   (105, 5, 0.00,   'void');
