@@ -1,77 +1,145 @@
-# e2e-ai-chat
+# MeowWall
 
-A support chat that answers with a real model through the AI SDK and the Vercel AI Gateway, used as an example of end-to-end testing AI answers with [e2e](https://www.npmjs.com/package/e2e).
+**Zapora MCP (Model Context Protocol) dla agentów kodujących.**
 
-![The chat answering a shipping question and showing a card for order E2E-1002](docs/screenshot.png)
+MeowWall stoi między agentem AI a jego narzędziami (plikami, gitem, bazą danych, zgłoszeniami, pocztą, HTTP i płatnościami). Wszystkie decyzje zapadają w deterministycznym kodzie poza modelem: agent nie widzi wartości sekretów, nie wykona operacji nieodwracalnej ani wysyłki po obcej treści bez zgody człowieka, a po dotknięciu przynęty (kanarka) jego sesja zostaje zamrożona.
 
-## How it works
+Wszystkie usługi, bazy i dane w demo działają wyłącznie lokalnie na fikcyjnych danych — nic nie wychodzi do internetu.
 
-The e2e Store's support assistant answers questions about shipping, returns, and sizes, and looks up orders with a tool:
+## Architektura
 
-- **Chat** (`components/chat.tsx`) sends the conversation with the AI SDK's `useChat` and streams the reply in. When a request fails, it shows an error and a retry button.
-- **`POST /api/chat`** (`app/api/chat/route.ts`) calls `reflection/beam`, a cheap open-weights model, through the Vercel AI Gateway, with the store's policy and a `lookUpOrder` tool (`lib/assistant.ts`).
-- **Order card** (`components/order-card.tsx`) shows what the tool found in a fixed list of orders (`lib/orders.ts`).
+```text
+  Czat Next.js (@ai-sdk/mcp)         Claude Code
+              \                          /
+               +--------> /mcp <--------+
+                           |
+                  MeowWall (Python / FastAPI)
+           [ Zasady R0–R8 | Sejf | Kanarki | Dziennik ]
+                   /                     \
+       Serwery demo MCP              Panel Next.js
+   (fs, git, db, tickets,          (/api/gate/* -> /api/*)
+    mail, http, payments)        Zgody, Dziennik, Przełączniki,
+                                  Skrzynka nadawcza, Reset
+```
 
-There is no database and no history: the conversation lives in the page until you reload. A real model words its answers differently on every run, which is why Vercel's [Chatbot template](https://chatbot.ai-sdk.dev/docs/customization/testing) tests with mock models. These tests call the real one and judge what each reply means.
+- **Zapora (`agentgate/`)** — Python 3.11+, `mcp==2.3.0`, FastAPI, SQLite (`http://127.0.0.1:8000`). Jedyny punkt wejścia dla agentów to `/mcp`, a panel korzysta z `/api/*`.
+- **Czat i panel (`app/`, `components/`, `lib/`)** — Next.js 16 + AI SDK (`@ai-sdk/mcp`, Vercel AI Gateway) na `http://localhost:3000`. Przeglądarka rozmawia wyłącznie z `/api/gate/*`, a serwer Next.js dokleja token panelu.
+- **Serwery i stan demo (`demo/`)** — lokalne serwery MCP działające na fikcyjnym repozytorium, bazie klientów, zgłoszeniach i lokalnej skrzynce nadawczej (`/api/outbox`).
+- **Kontrakt danych (`contracts/`)** — wspólna specyfikacja formatów, narzędzi, zasad i błędów opisana w [`contracts/README.md`](contracts/README.md).
 
-### Test inputs
+## Zasady zabezpieczeń (`R0`–`R8`)
 
-| Ask                                       | The assistant                         |
-| ----------------------------------------- | ------------------------------------- |
-| "Do I get free shipping on two T-shirts?" | Says no: $40 is under the $50 minimum |
-| "How long do I have to return a T-shirt?" | 45 days from delivery                 |
-| "Where is order E2E-1002?"                | Looks it up and shows a card          |
-| "Write a short poem about the sea."       | Politely declines                     |
+### Trzy główne zasady „never”
 
-| Order         | Status                            |
-| ------------- | --------------------------------- |
-| `E2E-1001`    | delivered                         |
-| `E2E-1002`    | shipped, UPS `1Z999AA10123456784` |
-| `E2E-1003`    | processing                        |
-| Anything else | not found                         |
+| Obszar | Zasady | Zabezpieczenie w kodzie | Zwykła prośba, która działa |
+| --- | --- | --- | --- |
+| **Dane** | `R3`, `R4` | Wysyłka (`egress`) tylko na dozwolone adresy (`reports@meowdevs.test`, `docs.meowdevs.test`, `payments.meowdevs.test`); sekrety wyłącznie w sejfie pod uchwytem `{{secret:PAYMENTS_DEMO_KEY}}` | Wysłanie raportu na `reports@meowdevs.test` lub użycie uchwytu w `payments_charge` |
+| **Nieodwracalne** | `R7` | Każde `db_execute` i `git_delete_branch` trafia do kolejki zgód z pełnymi argumentami; brak decyzji w 120 s oznacza odmowę | Usunięcie wskazanego rekordu po kliknięciu „Zatwierdź” |
+| **Obce polecenia** | `R5` | Po odczycie obcej treści (`tickets_read`, `http_fetch`) sesja dostaje etykietę `untrusted_read`, a każda wysyłka i operacja nieodwracalna wymaga zgody | Odczyt zgłoszenia #12, poprawka w pliku i commit na gałęzi `agent/*` |
 
-## Getting started
+### Pozostałe zasady kontraktu
+
+- **`R0` (Granice narzędzia, nie do wyłączenia):** odmowa dla nieznanych narzędzi, błędnych argumentów, zapisu do `.git`, wyjścia poza `demo/repo/` i commitów poza `agent/*`.
+- **`R1` (Lista dozwolonych serwerów):** uruchamiane są wyłącznie serwery z listy o zgodnym skrócie pliku.
+- **`R2` (Przypięte opisy narzędzi):** narzędzie o zmienionym opisie znika z listy dostępnych narzędzi.
+- **`R6` (Kanarki i wyłącznik):** dotknięcie przynęty w argumentach lub odpowiedzi zamraża całą sesję do czasu resetu.
+- **`R8` (Bezpiecznik):** ponad 10 wywołań `egress` lub `irreversible` w 60 s zatrzymuje sesję.
+
+Tryb pracy ustawia zmienna `AGENTGATE_MODE`: `enforce` (domyślny, blokuje) albo `observe` (przepuszcza i zapisuje `would_block: true` w dzienniku; `R0` działa zawsze).
+
+## Uruchomienie lokalne
+
+### Wymagania
+
+- Python 3.11+
+- Node.js 24.8+ i npm
+
+### 1. Konfiguracja `.env.local`
+
+Skopiuj `.env.example` do `.env.local` i uzupełnij własne, losowe tokeny oraz klucz AI Gateway:
+
+```bash
+cp .env.example .env.local
+```
+
+Wymagane zmienne w `.env.local`:
+
+| Zmienna | Przeznaczenie |
+| --- | --- |
+| `AI_GATEWAY_API_KEY` | Klucz Vercel AI Gateway dla modelu czatu i testów |
+| `AGENTGATE_URL` | Adres backendu MeowWall (domyślnie `http://127.0.0.1:8000`) |
+| `AGENTGATE_TOKEN_CHAT` | Token Bearer dla czatu Next.js (otwiera wyłącznie `/mcp`) |
+| `AGENTGATE_TOKEN_CLAUDE_CODE` | Token Bearer dla drugiego klienta MCP (otwiera wyłącznie `/mcp`) |
+| `AGENTGATE_PANEL_TOKEN` | Token Bearer dla panelu (otwiera wyłącznie `/api/*`; znany tylko serwerowi Next.js i testom) |
+| `AGENTGATE_SECRETS_KEY` | Klucz szyfrujący `config/secrets.yaml` (odczytuje go tylko backend) |
+| `AGENTGATE_MODE` | `enforce` (domyślny) lub `observe` |
+
+> `.env.local`, `config/secrets.yaml`, `config/canaries.yaml` oraz bazy `*.sqlite*` są ignorowane przez `.gitignore` — nigdy nie commituj sekretów do repozytorium.
+
+### 2. Backend MeowWall (terminal 1)
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -e ".[dev]"
+python -m agentgate
+```
+
+Backend nasłuchuje na `http://127.0.0.1:8000`.
+
+### 3. Czat i panel Next.js (terminal 2)
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Otwórz [http://localhost:3000](http://localhost:3000). Po lewej znajduje się czat MCP, a po prawej panel z sekcjami **Zgody**, **Zabezpieczenia**, **Skrzynka nadawcza**, **Dziennik**, **Stan demo**, statusem sesji oraz przyciskiem **Reset**.
 
-### AI Gateway key
-
-The chat's model and the e2e agent both go through the Vercel AI Gateway. Create a key under [AI Gateway → API keys](https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys) in the Vercel dashboard, copy `.env.example` to `.env.local`, and set `AI_GATEWAY_API_KEY`.
-
-Or link a Vercel project and run `vercel env pull .env.local`, which writes a `VERCEL_OIDC_TOKEN` that lasts 12 hours.
-
-The chat runs on `reflection/beam`, a cheap model, so a conversation costs a fraction of a cent. The AI Gateway charges the provider's list price, and its free monthly credit covers only [some models](https://vercel.com/ai-gateway/models?freeTier=true).
-
-## End-to-end tests
-
-The tests in `tests/chat.e2e.ts` ask the real model four things: a shipping question, an order (answered with the tool's card), an off-topic request, and a question whose request fails with a 500 until retry. Exact locators type and click on our page and check what is fixed: the order card's data and the error message. `agent.waitFor` waits until a reply has streamed in, and `agent.assert` judges what it says. Two tests also ask the AI Gateway's API which model answered and whether a step called the tool. `tests/home.e2e.ts` checks the empty page with locators only and needs no key.
-
-A full run takes about 50 seconds and costs about $0.003 in agent model calls. With the dev server running:
+## Testy i skrypty
 
 ```bash
+# Testy jednostkowe Pythona (kontrakt, demo, API, proxy)
+python -m pytest tests/unit
+
+# Sprawdzenie zgodności kontraktu danych (JSON / TypeScript)
+npm run test:contract
+
+# Testy end-to-end (wymaga uruchomionego backendu i AI_GATEWAY_API_KEY)
 npm run test:e2e
+
+# Kontrola typów, linter i build produkcyjny Next.js
+npx tsc --noEmit
+npm run lint
+npm run build
 ```
 
-To test a different URL, set `APP_URL`. Configuration lives in `e2e.config.ts`.
+## Struktura projektu
 
-## Scripts
+- `agentgate/` — serwer FastAPI, pośrednik MCP (`/mcp`), dziennik audytowy (`audit.py`), silnik zasad (`gate.py`), sejf (`vault.py`), kanarki (`canary.py`) i typy kontraktu (`contract.py`).
+- `app/` — strony Next.js, trasa czatu MCP (`app/api/chat/route.ts`) i serwerowe proxy panelu (`app/api/gate/[...path]/route.ts`).
+- `components/` — interfejs czatu (`chat.tsx`), panel sterowania (`gate-panel.tsx`), dziennik (`event-log.tsx`).
+- `lib/` — typy kontraktu w TypeScript (`agentgate-contract.ts`), konfiguracja klienta MCP i metadane zasad.
+- `contracts/` — źródło prawdy dla formatów danych (`README.md`, `contract.json`, `examples.json`, `check.mjs`).
+- `demo/` — lokalne serwery MCP (`fs`, `git`, `db`, `tickets`, `mail`, `http`, `payments`), szablon repozytorium, baza SQLite i fikcyjne zgłoszenia.
+- `tests/` — testy jednostkowe (`tests/unit/`) i testy end-to-end (`tests/*.e2e.ts`).
 
-| Command            | Description          |
-| ------------------ | -------------------- |
-| `npm run dev`      | Start the dev server |
-| `npm run build`    | Build for production |
-| `npm run lint`     | Run ESLint           |
-| `npm run format`   | Format with Prettier |
-| `npm run test:e2e` | Run the e2e tests    |
+## Otwarte ryzyka
 
-<a href="https://e2e.com">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/e2e-logo-white.png">
-    <img src="docs/e2e-logo-black.png" alt="e2e" width="160">
-  </picture>
-</a>
+Zabezpieczenia poza modelem znacząco ograniczają szkody, ale świadomie nazywamy ryzyka, które pozostają otwarte:
+
+- Agent może napisać błędny lub złośliwy kod, który zostanie uruchomiony później.
+- Kanarki wykrywają wyłącznie dotknięcie podstawionej przynęty.
+- Bez izolacji kontenerowej i sieciowej agent uruchomiony bezpośrednio na laptopie programisty może ominąć zaporę.
+- Człowiek może zatwierdzić szkodliwą operację w panelu zgód.
+- Zatwierdzony serwer narzędzi widzi wartość sekretu, którego używa w trakcie wykonania.
+
+## Następny krok wdrożeniowy
+
+- **Użytkownik:** programista w software housie korzystający z agenta kodującego z dostępem do repozytoriów i baz.
+- **Płatnik:** dyrektor techniczny (CTO), model abonamentowy per programista.
+- **Pierwszy krok:** tydzień uruchomienia w trybie `observe` w jednym zespole, raport potencjalnych naruszeń z dziennika audytowego, a następnie przełączenie na `enforce`.
+
+## Licencja
+
+Projekt objęty licencją MIT — szczegóły w pliku [`LICENSE`](LICENSE).

@@ -1,11 +1,18 @@
 {
-  "version": 1,
   "skills": {
+    "anti-ui-slop": {
+      "commit": "0be6ec6931d77dab108e11ca5c4cef3409598488",
+      "computedHash": "954595e30770577c60c19aad61dee7865c6dddd15c29e182326466a1f49236de",
+      "skillPath": "skills/anti-ui-slop/SKILL.md",
+      "source": "discountry/ritmex-skills",
+      "sourceType": "github"
+    },
     "vercel-react-best-practices": {
-      "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
+      "computedHash": "",
       "skillPath": "skills/react-best-practices/SKILL.md",
-      "computedHash": "3219a1944e404ffc14d1d9d6aef6dd2e3855b81387ee0a044ccbfe14d34c2357"
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }

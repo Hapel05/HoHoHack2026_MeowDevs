@@ -1,0 +1,15 @@
+Metadata-Version: 2.4
+Name: agentgate
+Version: 0.1.0
+Requires-Python: >=3.11
+License-File: LICENSE
+Requires-Dist: cryptography<52,>=51
+Requires-Dist: fastapi<0.169,>=0.168
+Requires-Dist: httpx<0.30,>=0.29
+Requires-Dist: mcp==2.3.0
+Requires-Dist: pydantic<3,>=2.14
+Requires-Dist: pyyaml<7,>=6
+Requires-Dist: uvicorn<0.57,>=0.56
+Provides-Extra: dev
+Requires-Dist: pytest<10,>=9.2; extra == "dev"
+Dynamic: license-file
