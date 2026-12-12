@@ -22,7 +22,6 @@ const eslintConfig = defineConfig([
     ".agents/**",
     ".claude/**",
     ".venv/**",
-    "meowall-antigravity/**",
   ]),
 ]);
 

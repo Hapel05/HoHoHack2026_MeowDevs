@@ -57,6 +57,7 @@ node_modules/
 __pycache__/
 .venv/
 .pytest_cache/
+*.egg-info/
 
 # agentgate: generated or secret
 config/canaries.yaml
