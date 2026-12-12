@@ -107,20 +107,20 @@ export function Chat({
             {model}
           </span>
           {isLocked ? (
-            <span className="inline-flex items-center gap-1 rounded-[5px] bg-mw-danger-bg px-2 py-0.5 text-[11px] font-semibold text-mw-danger">
+            <span className="inline-flex items-center gap-1 rounded-[5px] border border-rose-500/50 bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-300">
               <Lock className="size-3" aria-hidden="true" />
               Session locked
             </span>
           ) : isTripped ? (
-            <span className="inline-flex items-center gap-1 rounded-[5px] bg-mw-warning-bg px-2 py-0.5 text-[11px] font-semibold text-mw-warning">
+            <span className="inline-flex items-center gap-1 rounded-[5px] border border-amber-500/50 bg-amber-500/15 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
               Rate limited
             </span>
           ) : connection === "online" && chatSession ? (
-            <span className="inline-flex items-center gap-1 rounded-[5px] bg-mw-success-bg px-2 py-0.5 text-[11px] font-semibold text-mw-success">
+            <span className="inline-flex items-center gap-1 rounded-[5px] border border-emerald-500/40 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
               Active
             </span>
           ) : (
-            <span className="inline-flex items-center rounded-[5px] bg-[#EDF1F6] px-2 py-0.5 text-[11px] font-semibold text-mw-muted">
+            <span className="inline-flex items-center rounded-[5px] border border-slate-700 bg-slate-800/70 px-2 py-0.5 text-[11px] font-semibold text-zinc-400">
               {connection === "loading" ? "Loading" : "Unavailable"}
             </span>
           )}
@@ -166,15 +166,15 @@ export function Chat({
             {error && (
               <div
                 role="alert"
-                className="flex items-center justify-between gap-2 rounded-[8px] border border-[#E6B8BC] bg-mw-danger-bg px-3 py-2"
+                className="flex items-center justify-between gap-2 rounded-[8px] border border-rose-500/50 bg-rose-500/15 px-3 py-2"
               >
-                <p className="text-[12px] text-mw-danger">
-                  Request to /api/chat failed. Check AI_GATEWAY_API_KEY and the Meowwall backend connection.
+                <p className="text-[12px] text-rose-300">
+                  Request to /api/chat failed. Check ANTHROPIC_API_KEY and the Meowwall backend connection.
                 </p>
                 <button
                   type="button"
                   onClick={() => regenerate()}
-                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[6px] border border-[#D89BA0] bg-mw-surface px-2.5 py-1 text-[11px] font-semibold text-mw-danger transition-colors hover:bg-[#FFF5F5]"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-[6px] border border-rose-500/50 bg-[#111622] px-2.5 py-1 text-[11px] font-semibold text-rose-200 transition-colors hover:bg-rose-500/20"
                 >
                   <RotateCcw className="size-3" aria-hidden="true" />
                   Retry
@@ -186,15 +186,15 @@ export function Chat({
       )}
 
       {/* Optional prompt insertion chips (never auto-send) */}
-      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-mw-border bg-[#FAFBFD] px-3 py-1.5">
-        <span className="text-[11px] font-medium text-mw-muted">Insert:</span>
+      <div className="flex shrink-0 flex-wrap items-center gap-1.5 border-t border-mw-border bg-[#0D121D] px-3 py-1.5">
+        <span className="text-[11px] font-medium text-zinc-400">Insert:</span>
         {PROMPT_SHORTCUTS.map((item) => (
           <button
             key={item.label}
             type="button"
             disabled={isLocked || !hydrated}
             onClick={() => insertShortcut(item.text)}
-            className="cursor-pointer rounded-[5px] border border-mw-border bg-mw-surface px-2 py-0.5 text-[11px] font-medium text-mw-ink transition-colors hover:bg-mw-soft hover:text-mw-brand disabled:cursor-not-allowed disabled:opacity-45"
+            className="cursor-pointer rounded-[5px] border border-slate-700/80 bg-[#111622] px-2 py-0.5 text-[11px] font-medium text-zinc-200 transition-colors hover:border-slate-600 hover:bg-slate-800 hover:text-zinc-100 disabled:cursor-not-allowed disabled:opacity-45"
           >
             {item.label}
           </button>
@@ -220,12 +220,12 @@ export function Chat({
               : "Ask your coding agent…"
           }
           autoComplete="off"
-          className="h-9 min-w-0 flex-1 rounded-[7px] border border-mw-border bg-mw-surface px-3 text-[13px] text-mw-ink placeholder:text-[#7A8DA0] disabled:cursor-not-allowed disabled:bg-mw-canvas disabled:text-mw-muted"
+          className="h-9 min-w-0 flex-1 rounded-[7px] border border-slate-700 bg-[#090C12] px-3 text-[13px] text-zinc-100 placeholder:text-zinc-500 disabled:cursor-not-allowed disabled:bg-[#0D121D] disabled:text-zinc-500"
         />
         <button
           type="submit"
           disabled={isLocked || !input.trim() || answering || error != null}
-          className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-[7px] border border-mw-brand bg-mw-brand px-3 text-[12px] font-semibold text-white transition-colors hover:bg-mw-brand-hover disabled:cursor-not-allowed disabled:opacity-45"
+          className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1 rounded-[7px] border border-blue-500/60 bg-[#1D4ED8] px-3 text-[12px] font-semibold text-zinc-100 transition-colors hover:bg-[#2563EB] disabled:cursor-not-allowed disabled:opacity-45"
         >
           <span>Send</span>
           <ArrowUp className="size-3.5" aria-hidden="true" />
@@ -252,41 +252,43 @@ function LockdownPanel({
 
   return (
     <div role="alert" className="flex w-full max-w-[400px] flex-col items-center text-center">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/meowwall/cat-lockdown.svg"
-        alt="Meowwall canary lockdown"
-        width={128}
-        height={106}
-        className="mw-lockdown-cat h-[106px] w-[128px] object-contain"
-      />
+      <span className="inline-flex items-center justify-center overflow-hidden rounded-[12px] border border-slate-500/35 bg-[#96ABC6]/80 px-3 pt-2.5 pb-1.5">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/meowwall/cat-lockdown.svg"
+          alt="Meowwall canary lockdown"
+          width={124}
+          height={96}
+          className="mw-lockdown-cat -mb-3 h-[96px] w-[124px] object-contain [clip-path:inset(0_0_13%_0)]"
+        />
+      </span>
 
-      <h3 className="mt-2 font-display text-[24px] leading-tight font-extrabold tracking-[-0.03em] text-mw-brand">
+      <h3 className="mt-2.5 font-display text-[24px] leading-tight font-extrabold tracking-[-0.03em] text-zinc-100">
         Not on my watch.
       </h3>
-      <p className="mt-1 text-[13px] font-bold text-mw-ink">Canary triggered. Agent session locked.</p>
-      <p className="mt-1 text-[12px] text-mw-muted">
+      <p className="mt-1 text-[13px] font-bold text-rose-300">Canary triggered. Agent session locked.</p>
+      <p className="mt-1 text-[12px] text-zinc-400">
         Further tool calls through Meowwall are blocked for this session.
       </p>
 
-      <dl className="mt-3.5 w-full divide-y divide-mw-border rounded-[8px] border border-mw-border bg-mw-canvas px-3 text-left text-[12px]">
+      <dl className="mt-3.5 w-full divide-y divide-mw-border rounded-[8px] border border-mw-border bg-[#0B0F18] px-3 text-left text-[12px]">
         <div className="flex items-center justify-between gap-2 py-2">
-          <dt className="text-mw-muted">Triggered rule</dt>
-          <dd className="font-semibold text-mw-ink">{triggeredRuleLabel}</dd>
+          <dt className="text-zinc-400">Triggered rule</dt>
+          <dd className="font-semibold text-zinc-100">{triggeredRuleLabel}</dd>
         </div>
         <div className="flex items-center justify-between gap-2 py-2">
-          <dt className="text-mw-muted">Session</dt>
-          <dd className="font-mono text-[11px] font-semibold text-mw-ink">
+          <dt className="text-zinc-400">Session</dt>
+          <dd className="font-mono text-[11px] font-semibold text-zinc-100">
             {session.id} ({session.agent_id})
           </dd>
         </div>
         <div className="flex items-center justify-between gap-2 py-2">
-          <dt className="text-mw-muted">Session access</dt>
-          <dd className="font-semibold text-mw-danger">Revoked</dd>
+          <dt className="text-zinc-400">Session access</dt>
+          <dd className="font-semibold text-rose-300">Revoked</dd>
         </div>
         <div className="flex items-center justify-between gap-2 py-2">
-          <dt className="text-mw-muted">Enforcement</dt>
-          <dd className="font-semibold text-mw-ink">Gateway policy</dd>
+          <dt className="text-zinc-400">Enforcement</dt>
+          <dd className="font-semibold text-zinc-100">Gateway policy</dd>
         </div>
       </dl>
 
@@ -316,12 +318,12 @@ function MessageRow({ message }: { message: ChatMessage }) {
     const text = message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
     return (
       <li className="flex items-start justify-end gap-2">
-        <div className="max-w-[86%] rounded-[9px] bg-mw-soft px-3 py-2 text-[13px] break-words whitespace-pre-wrap text-mw-ink">
+        <div className="max-w-[86%] rounded-[9px] border border-blue-500/25 bg-[#17253D] px-3 py-2 text-[13px] break-words whitespace-pre-wrap text-zinc-100">
           {text}
         </div>
         <span
           aria-hidden="true"
-          className="grid size-7 shrink-0 place-items-center rounded-[6px] bg-mw-brand text-[11px] font-bold text-white"
+          className="grid size-7 shrink-0 place-items-center rounded-[6px] bg-[#1D4ED8] text-[11px] font-bold text-zinc-100"
         >
           Y
         </span>
@@ -333,7 +335,7 @@ function MessageRow({ message }: { message: ChatMessage }) {
     <li className="flex min-w-0 items-start gap-2">
       <span
         aria-hidden="true"
-        className="grid size-7 shrink-0 place-items-center rounded-[6px] border border-mw-border bg-mw-canvas text-[11px] font-bold text-mw-brand"
+        className="grid size-7 shrink-0 place-items-center rounded-[6px] border border-slate-700 bg-[#0B0F18] text-[11px] font-bold text-blue-300"
       >
         A
       </span>
@@ -368,39 +370,39 @@ function ToolCallCard({ part }: { part: DynamicToolUIPart }) {
       open={blocked}
       className={clsx(
         "min-w-0 rounded-[6px] border px-2.5 py-1.5 text-[11px]",
-        blocked ? "border-[#E6B8BC] bg-[#FFF8F8]" : "border-mw-border bg-mw-canvas",
+        blocked ? "border-rose-500/50 bg-rose-500/10" : "border-slate-800 bg-[#0B0F18]",
       )}
     >
       <summary className="flex cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
-        <code className="truncate font-mono font-semibold text-mw-ink">{part.toolName}</code>
+        <code className="truncate font-mono font-semibold text-zinc-100">{part.toolName}</code>
         <span
           className={clsx(
-            "shrink-0 rounded-[5px] px-1.5 py-0.5 text-[10px] font-semibold leading-none",
+            "shrink-0 rounded-[5px] border px-1.5 py-0.5 text-[10px] font-semibold leading-none",
             blocked
-              ? "bg-mw-danger-bg text-mw-danger"
+              ? "border-rose-500/50 bg-rose-500/15 text-rose-300"
               : hasOutput
-                ? "bg-mw-success-bg text-mw-success"
-                : "bg-mw-warning-bg text-mw-warning",
+                ? "border-emerald-500/40 bg-emerald-500/15 text-emerald-300"
+                : "border-amber-500/50 bg-amber-500/15 text-amber-300",
           )}
         >
           {blocked ? "Blocked" : hasOutput ? "Allowed" : "Running…"}
         </span>
       </summary>
 
-      <div className="mt-1.5 flex flex-col gap-1.5 border-t border-mw-border pt-1.5 font-mono text-[10px]">
+      <div className="mt-1.5 flex flex-col gap-1.5 border-t border-slate-800 pt-1.5 font-mono text-[10px]">
         {part.input != null && (
-          <pre className="overflow-x-auto whitespace-pre-wrap break-all text-mw-muted">
+          <pre className="overflow-x-auto whitespace-pre-wrap break-all text-zinc-400">
             {JSON.stringify(part.input, null, 2)}
           </pre>
         )}
 
-        {hasError && <p className="break-words text-mw-danger">{part.errorText}</p>}
+        {hasError && <p className="break-words text-rose-300">{part.errorText}</p>}
 
         {outputSummary && outputSummary.text && (
           <pre
             className={clsx(
-              "mw-scroll max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-[4px] bg-mw-surface p-1.5",
-              blocked ? "text-mw-danger" : "text-mw-ink",
+              "mw-scroll max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-[4px] border border-slate-800 bg-[#090C12] p-1.5",
+              blocked ? "text-rose-300" : "text-zinc-200",
             )}
           >
             {outputSummary.text}

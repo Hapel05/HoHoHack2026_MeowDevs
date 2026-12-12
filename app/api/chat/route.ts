@@ -1,3 +1,4 @@
+import { anthropic } from "@ai-sdk/anthropic";
 import { createMCPClient, type MCPClient } from "@ai-sdk/mcp";
 import {
   convertToModelMessages,
@@ -16,7 +17,7 @@ export const maxDuration = 180;
 
 // Approvals can wait up to 120s (contracts/README.md); keep MCP timeout >= 130s.
 const MCP_REQUEST_TIMEOUT_MS = 135_000;
-const MAX_TOOL_STEPS = 12;
+const MAX_TOOL_STEPS = 15;
 
 export async function POST(request: Request) {
   let mcpClient: MCPClient | null = null;
@@ -61,12 +62,12 @@ export async function POST(request: Request) {
     const tools = await mcpClient.tools();
 
     const result = streamText({
-      model: MODEL,
+      model: anthropic(MODEL),
       instructions: INSTRUCTIONS,
       messages: await convertToModelMessages(messages),
       tools: tools as unknown as ToolSet,
       stopWhen: isStepCount(MAX_TOOL_STEPS),
-      maxOutputTokens: 2048,
+      maxOutputTokens: 8000,
       onFinish: closeMcpClient,
       onAbort: closeMcpClient,
       onError: async ({ error }) => {

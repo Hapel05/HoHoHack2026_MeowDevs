@@ -1,7 +1,7 @@
 import type { UIMessage } from "ai";
 
-// A plain "provider/model" string goes through the Vercel AI Gateway (reads AI_GATEWAY_API_KEY).
-export const MODEL = "reflection/beam";
+// Anthropic model used via @ai-sdk/anthropic (reads ANTHROPIC_API_KEY).
+export const MODEL = "claude-haiku-5-5";
 
 export const INSTRUCTIONS = `You are a coding assistant connected to project tools through the AgentGate MCP firewall.
 Use the available MCP tools to inspect files, tickets, git status, database records, and perform requested actions.

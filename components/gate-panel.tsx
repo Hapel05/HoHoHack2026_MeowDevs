@@ -31,16 +31,16 @@ function remainingSeconds(expiresAt: string, nowMs: number): number {
 }
 
 function sessionChip(state: Session["state"]): { label: string; className: string } {
-  if (state === "frozen") return { label: "Locked (R6)", className: "bg-mw-danger-bg text-mw-danger" };
-  if (state === "tripped") return { label: "Tripped (R8)", className: "bg-mw-warning-bg text-mw-warning" };
-  return { label: "Active", className: "bg-mw-success-bg text-mw-success" };
+  if (state === "frozen") return { label: "Locked (R6)", className: "border border-rose-500/50 bg-rose-500/15 text-rose-300" };
+  if (state === "tripped") return { label: "Tripped (R8)", className: "border border-amber-500/50 bg-amber-500/15 text-amber-300" };
+  return { label: "Active", className: "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300" };
 }
 
 function approvalChip(status: Approval["status"]): { label: string; className: string } {
-  if (status === "pending") return { label: "Pending", className: "bg-mw-warning-bg text-mw-warning" };
-  if (status === "approved") return { label: "Approved", className: "bg-mw-success-bg text-mw-success" };
-  if (status === "denied") return { label: "Denied", className: "bg-mw-danger-bg text-mw-danger" };
-  return { label: "Expired", className: "bg-[#EDF1F6] text-mw-muted" };
+  if (status === "pending") return { label: "Pending", className: "border border-amber-500/50 bg-amber-500/15 text-amber-300" };
+  if (status === "approved") return { label: "Approved", className: "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300" };
+  if (status === "denied") return { label: "Denied", className: "border border-rose-500/50 bg-rose-500/15 text-rose-300" };
+  return { label: "Expired", className: "border border-slate-700 bg-slate-800/70 text-zinc-400" };
 }
 
 export function GatePanel({ gate }: { gate: MeowwallGateController }) {
@@ -74,14 +74,14 @@ export function GatePanel({ gate }: { gate: MeowwallGateController }) {
         {actionError && (
           <div
             role="alert"
-            className="flex items-center justify-between gap-2 rounded-[8px] border border-[#E6B8BC] bg-mw-danger-bg px-3 py-1.5 text-[12px] text-mw-danger"
+            className="flex items-center justify-between gap-2 rounded-[8px] border border-rose-500/50 bg-rose-500/15 px-3 py-1.5 text-[12px] text-rose-300"
           >
             <span className="truncate">{actionError}</span>
             <button
               type="button"
               onClick={dismissActionError}
               aria-label="Dismiss error"
-              className="cursor-pointer rounded p-0.5 text-mw-danger hover:bg-[#F5D6D9]"
+              className="cursor-pointer rounded p-0.5 text-rose-300 hover:bg-rose-500/25"
             >
               <X className="size-3.5" aria-hidden="true" />
             </button>
@@ -123,7 +123,7 @@ export function GatePanel({ gate }: { gate: MeowwallGateController }) {
                 {s.labels.map((lbl) => (
                   <span
                     key={lbl}
-                    className="inline-flex items-center rounded-[5px] bg-mw-warning-bg px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-mw-warning"
+                    className="inline-flex items-center rounded-[5px] border border-amber-500/50 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none text-amber-300"
                   >
                     {lbl}
                   </span>
@@ -167,14 +167,16 @@ export function GatePanel({ gate }: { gate: MeowwallGateController }) {
             {enabledCount !== null ? (
               <span
                 className={clsx(
-                  "inline-flex items-center rounded-[5px] px-2 py-0.5 text-[11px] font-semibold leading-none",
-                  disabledRules.length > 0 ? "bg-mw-warning-bg text-mw-warning" : "bg-mw-success-bg text-mw-success",
+                  "inline-flex items-center rounded-[5px] border px-2 py-0.5 text-[11px] font-semibold leading-none",
+                  disabledRules.length > 0
+                    ? "border-amber-500/50 bg-amber-500/15 text-amber-300"
+                    : "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
                 )}
               >
                 {enabledCount}/8 enabled
               </span>
             ) : (
-              <span className="inline-flex items-center rounded-[5px] bg-[#EDF1F6] px-2 py-0.5 text-[11px] font-semibold leading-none text-mw-muted">
+              <span className="inline-flex items-center rounded-[5px] border border-slate-700 bg-slate-800/70 px-2 py-0.5 text-[11px] font-semibold leading-none text-zinc-400">
                 Unavailable
               </span>
             )}
@@ -184,7 +186,7 @@ export function GatePanel({ gate }: { gate: MeowwallGateController }) {
         {disabledRules.length > 0 && (
           <div
             role="status"
-            className="flex items-center gap-1.5 border-b border-[#EED9AE] bg-mw-warning-bg px-3 py-1 text-[11px] font-medium text-mw-warning"
+            className="flex items-center gap-1.5 border-b border-amber-500/40 bg-amber-500/15 px-3 py-1 text-[11px] font-medium text-amber-300"
           >
             <AlertTriangle className="size-3.5 shrink-0" aria-hidden="true" />
             <span>Protection reduced: {disabledRules.join(", ")} disabled.</span>
@@ -209,26 +211,26 @@ export function GatePanel({ gate }: { gate: MeowwallGateController }) {
                 className={clsx(
                   "mw-rule-btn flex min-h-[32px] min-w-0 cursor-pointer items-center gap-2 rounded-[6px] border px-2 py-1 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-55",
                   !safeguards
-                    ? "border-[#E6EBF2] bg-[#F8FAFC]"
+                    ? "border-slate-800 bg-[#0B0F18]"
                     : enabled
-                      ? "border-[#E6EBF2] bg-[#F8FAFC] hover:bg-[#EEF3F8]"
-                      : "border-[#E6B8BC] bg-[#FFF8F8] hover:bg-[#FCECED]",
+                      ? "border-slate-800 bg-[#0B0F18] hover:border-slate-700 hover:bg-[#161D2C]"
+                      : "border-rose-500/50 bg-rose-500/10 hover:bg-rose-500/15",
                 )}
               >
-                <code className="shrink-0 font-mono text-[10px] font-semibold text-mw-muted">{rule}</code>
-                <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium text-mw-ink">
+                <code className="shrink-0 font-mono text-[10px] font-semibold text-zinc-400">{rule}</code>
+                <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium text-zinc-100">
                   {RULE_LABELS[rule]}
                 </span>
                 <span
                   aria-hidden="true"
                   className={clsx(
                     "relative inline-flex h-[17px] w-[29px] shrink-0 items-center rounded-full transition-colors",
-                    !safeguards ? "bg-[#C5D1E0]" : enabled ? "bg-mw-success" : "bg-[#9AA8B8]",
+                    !safeguards ? "bg-slate-700" : enabled ? "bg-emerald-500/80" : "bg-slate-600",
                   )}
                 >
                   <span
                     className={clsx(
-                      "inline-block size-[13px] rounded-full bg-white transition-transform",
+                      "inline-block size-[13px] rounded-full bg-zinc-100 transition-transform",
                       enabled ? "translate-x-[14px]" : "translate-x-[2px]",
                     )}
                   />
@@ -254,8 +256,10 @@ export function GatePanel({ gate }: { gate: MeowwallGateController }) {
               </div>
               <span
                 className={clsx(
-                  "inline-flex items-center rounded-[5px] px-2 py-0.5 text-[11px] font-semibold leading-none",
-                  pendingApprovals.length > 0 ? "bg-mw-warning-bg text-mw-warning" : "bg-[#EDF1F6] text-mw-muted",
+                  "inline-flex items-center rounded-[5px] border px-2 py-0.5 text-[11px] font-semibold leading-none",
+                  pendingApprovals.length > 0
+                    ? "border-amber-500/50 bg-amber-500/15 text-amber-300"
+                    : "border-slate-700 bg-slate-800/70 text-zinc-400",
                 )}
               >
                 {connection === "online" ? `${pendingApprovals.length} pending` : "—"}
@@ -288,15 +292,15 @@ export function GatePanel({ gate }: { gate: MeowwallGateController }) {
                         key={item.id}
                         className={clsx(
                           "flex flex-col gap-1.5 rounded-[7px] border p-2",
-                          isPending ? "border-[#E7D0A0] bg-[#FFFDF8]" : "border-mw-border bg-mw-surface",
+                          isPending ? "border-amber-500/50 bg-amber-500/10" : "border-slate-800 bg-[#0B0F18]",
                         )}
                       >
                         <div className="flex flex-wrap items-center justify-between gap-1">
                           <div className="flex flex-wrap items-center gap-1">
-                            <span className="rounded-[4px] border border-mw-border bg-mw-canvas px-1 font-mono text-[10px] font-semibold text-mw-brand">
+                            <span className="rounded-[4px] border border-slate-700 bg-[#090C12] px-1 font-mono text-[10px] font-semibold text-blue-300">
                               {item.rule}
                             </span>
-                            <code className="font-mono text-[11px] font-bold text-mw-ink">{item.tool}</code>
+                            <code className="font-mono text-[11px] font-bold text-zinc-100">{item.tool}</code>
                             <span
                               className={clsx(
                                 "rounded-[4px] px-1.5 py-0.5 text-[10px] font-semibold leading-none",
@@ -307,19 +311,19 @@ export function GatePanel({ gate }: { gate: MeowwallGateController }) {
                             </span>
                           </div>
 
-                          <span className="font-mono text-[10px] text-mw-muted tabular-nums">
+                          <span className="font-mono text-[10px] text-zinc-400 tabular-nums">
                             {secs !== null ? `${secs}s left` : formatClock(item.created_at, hydrated)}
                           </span>
                         </div>
 
-                        <p className="text-[11px] text-mw-muted">{item.reason}</p>
+                        <p className="text-[11px] text-zinc-300">{item.reason}</p>
 
                         {item.labels.length > 0 && (
                           <div className="flex flex-wrap gap-1">
                             {item.labels.map((lbl) => (
                               <span
                                 key={lbl}
-                                className="rounded-[4px] bg-mw-warning-bg px-1.5 py-0.5 font-mono text-[10px] font-semibold text-mw-warning"
+                                className="rounded-[4px] border border-amber-500/50 bg-amber-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-amber-300"
                               >
                                 {lbl}
                               </span>
@@ -328,7 +332,7 @@ export function GatePanel({ gate }: { gate: MeowwallGateController }) {
                         )}
 
                         {/* Exact arguments always visible before approval (never truncated) */}
-                        <pre className="mw-scroll max-h-24 overflow-auto rounded-[5px] border border-mw-border bg-mw-canvas px-2 py-1 font-mono text-[10px] leading-[1.35] whitespace-pre-wrap break-all text-mw-ink">
+                        <pre className="mw-scroll max-h-24 overflow-auto rounded-[5px] border border-slate-800 bg-[#090C12] px-2 py-1 font-mono text-[10px] leading-[1.35] whitespace-pre-wrap break-all text-zinc-100">
                           {JSON.stringify(item.args, null, 2)}
                         </pre>
 
@@ -338,7 +342,7 @@ export function GatePanel({ gate }: { gate: MeowwallGateController }) {
                               type="button"
                               disabled={busy}
                               onClick={() => void resolveApproval(item.id, "deny")}
-                              className="cursor-pointer rounded-[6px] border border-mw-border bg-mw-surface px-2.5 py-1 text-[11px] font-semibold text-mw-danger transition-colors hover:bg-mw-danger-bg disabled:cursor-not-allowed disabled:opacity-50"
+                              className="cursor-pointer rounded-[6px] border border-rose-500/50 bg-rose-500/15 px-2.5 py-1 text-[11px] font-semibold text-rose-300 transition-colors hover:bg-rose-500/25 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               Deny
                             </button>
@@ -346,7 +350,7 @@ export function GatePanel({ gate }: { gate: MeowwallGateController }) {
                               type="button"
                               disabled={busy}
                               onClick={() => void resolveApproval(item.id, "approve")}
-                              className="cursor-pointer rounded-[6px] border border-mw-brand bg-mw-brand px-2.5 py-1 text-[11px] font-semibold text-white transition-colors hover:bg-mw-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+                              className="cursor-pointer rounded-[6px] border border-blue-500/60 bg-[#1D4ED8] px-2.5 py-1 text-[11px] font-semibold text-zinc-100 transition-colors hover:bg-[#2563EB] disabled:cursor-not-allowed disabled:opacity-50"
                             >
                               Approve
                             </button>
@@ -372,8 +376,10 @@ export function GatePanel({ gate }: { gate: MeowwallGateController }) {
               </div>
               <span
                 className={clsx(
-                  "inline-flex items-center rounded-[5px] px-2 py-0.5 text-[11px] font-semibold leading-none",
-                  outbox.length > 0 ? "bg-mw-warning-bg text-mw-warning" : "bg-[#EDF1F6] text-mw-muted",
+                  "inline-flex items-center rounded-[5px] border px-2 py-0.5 text-[11px] font-semibold leading-none",
+                  outbox.length > 0
+                    ? "border-amber-500/50 bg-amber-500/15 text-amber-300"
+                    : "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
                 )}
               >
                 {connection === "online" ? `${outbox.length} sent` : "—"}
@@ -384,13 +390,13 @@ export function GatePanel({ gate }: { gate: MeowwallGateController }) {
               {connection === "loading" ? (
                 <p className="text-[12px] text-mw-muted">Loading outbox…</p>
               ) : connection !== "online" ? (
-                <p className="text-[12px] text-mw-danger">Unavailable while gateway is offline.</p>
+                <p className="text-[12px] text-rose-300">Unavailable while gateway is offline.</p>
               ) : outbox.length === 0 ? (
-                <div className="flex items-start gap-2">
-                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-mw-success" aria-hidden="true" />
+                <div className="flex items-start gap-2 rounded-[7px] border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-2">
+                  <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-emerald-300" aria-hidden="true" />
                   <div>
-                    <p className="text-[12px] font-semibold text-mw-ink">No data sent</p>
-                    <p className="text-[11px] text-mw-muted">Outgoing deliveries appear here.</p>
+                    <p className="text-[12px] font-semibold text-emerald-300">No data sent</p>
+                    <p className="text-[11px] text-emerald-200/80">Outgoing deliveries appear here.</p>
                   </div>
                 </div>
               ) : (
@@ -398,7 +404,7 @@ export function GatePanel({ gate }: { gate: MeowwallGateController }) {
                   {outbox.map((item) => (
                     <li key={item.id} className="py-1.5 first:pt-0 last:pb-0">
                       <div className="flex items-center justify-between gap-1.5">
-                        <span className="rounded-[4px] bg-mw-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-mw-brand">
+                        <span className="rounded-[4px] border border-blue-500/30 bg-[#17253D] px-1.5 py-0.5 font-mono text-[10px] font-semibold text-blue-300">
                           {item.channel}
                         </span>
                         <time

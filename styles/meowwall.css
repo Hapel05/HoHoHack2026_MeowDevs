@@ -5,25 +5,25 @@
   --font-mono: var(--font-geist-mono), "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
   --font-display: "Manrope", var(--font-geist-sans), system-ui, sans-serif;
 
-  --color-mw-brand: #123d70;
-  --color-mw-brand-hover: #0b315d;
-  --color-mw-canvas: #f5f7fa;
-  --color-mw-surface: #ffffff;
-  --color-mw-ink: #18283a;
-  --color-mw-muted: #526579;
-  --color-mw-border: #dce3ed;
-  --color-mw-soft: #eaf1fa;
-  --color-mw-success: #176846;
-  --color-mw-success-bg: #e8f4ec;
-  --color-mw-warning: #87570c;
-  --color-mw-warning-bg: #fff3dc;
-  --color-mw-danger: #a92831;
-  --color-mw-danger-bg: #fceced;
+  --color-mw-brand: #60a5fa;
+  --color-mw-brand-hover: #3b82f6;
+  --color-mw-canvas: #090c12;
+  --color-mw-surface: #111622;
+  --color-mw-ink: #f4f4f5;
+  --color-mw-muted: #a1a1aa;
+  --color-mw-border: #1e293b;
+  --color-mw-soft: #17253d;
+  --color-mw-success: #6ee7b7;
+  --color-mw-success-bg: rgb(16 185 129 / 0.15);
+  --color-mw-warning: #fcd34d;
+  --color-mw-warning-bg: rgb(245 158 11 / 0.15);
+  --color-mw-danger: #fda4af;
+  --color-mw-danger-bg: rgb(244 63 94 / 0.15);
 }
 
 @layer base {
   html {
-    color-scheme: light;
+    color-scheme: dark;
     background-color: var(--color-mw-canvas);
     color: var(--color-mw-ink);
   }
@@ -39,8 +39,8 @@
   }
 
   ::selection {
-    background-color: var(--color-mw-soft);
-    color: var(--color-mw-brand);
+    background-color: #1d4ed8;
+    color: #f4f4f5;
   }
 
   button:focus-visible,
@@ -48,7 +48,7 @@
   select:focus-visible,
   summary:focus-visible,
   a:focus-visible {
-    outline: 2px solid #3475c6;
+    outline: 2px solid #60a5fa;
     outline-offset: 2px;
   }
 }
@@ -97,7 +97,7 @@
 
 .mw-scroll {
   scrollbar-width: thin;
-  scrollbar-color: #c5d1e0 transparent;
+  scrollbar-color: #334155 transparent;
 }
 
 /* Compact density for 1366x768 and similar shorter desktop viewports */

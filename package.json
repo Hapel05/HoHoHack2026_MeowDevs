@@ -15,6 +15,7 @@
     "test:e2e": "e2e run"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "^4.0.120",
     "@ai-sdk/mcp": "^2.0.115",
     "@ai-sdk/react": "^4.0.199",
     "@fontsource/manrope": "^5.3.2",

@@ -44,24 +44,26 @@ function badgeMeta(event: GateEvent): { label: string; className: string } {
   if (kind === "blocked") {
     return {
       label: event.decision === "deny" ? "Blocked" : event.kind,
-      className: "bg-mw-danger-bg text-mw-danger",
+      className: "border border-rose-500/50 bg-rose-500/15 text-rose-300",
     };
   }
   if (kind === "pending") {
     return {
       label: "Pending",
-      className: "bg-mw-warning-bg text-mw-warning",
+      className: "border border-amber-500/50 bg-amber-500/15 text-amber-300",
     };
   }
   if (kind === "allowed") {
     return {
       label: event.would_block ? "Observe (would block)" : event.decision === "allow" ? "Allowed" : "Executed",
-      className: event.would_block ? "bg-mw-warning-bg text-mw-warning" : "bg-mw-success-bg text-mw-success",
+      className: event.would_block
+        ? "border border-amber-500/50 bg-amber-500/15 text-amber-300"
+        : "border border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
     };
   }
   return {
     label: event.kind,
-    className: "bg-[#EDF1F6] text-mw-muted",
+    className: "border border-slate-700 bg-slate-800/70 text-zinc-300",
   };
 }
 
@@ -104,7 +106,7 @@ export function EventLogSection({
             id="mw-activity-filter"
             value={filter}
             onChange={(e) => setFilter(e.target.value as EventFilter)}
-            className="cursor-pointer rounded-[5px] border border-mw-border bg-mw-surface px-1.5 py-0.5 text-[11px] text-mw-muted"
+            className="cursor-pointer rounded-[5px] border border-slate-700 bg-[#0B0F18] px-1.5 py-0.5 text-[11px] text-zinc-200"
           >
             <option value="all">All</option>
             <option value="allowed">Allowed</option>
@@ -128,29 +130,29 @@ export function EventLogSection({
               : "No events match the selected filter."}
           </p>
         ) : (
-          <ol className="divide-y divide-[#E8EDF3]">
+          <ol className="divide-y divide-slate-800/80">
             {filtered.map((item) => {
               const kind = classifyEvent(item);
               const badge = badgeMeta(item);
 
               return (
-                <li key={item.seq} className="px-3 py-2 transition-colors hover:bg-[#FAFBFD]">
+                <li key={item.seq} className="px-3 py-2 transition-colors hover:bg-[#161D2C]">
                   <details className="group">
                     <summary className="grid cursor-pointer list-none grid-cols-[16px_minmax(0,1fr)_auto] items-start gap-2 [&::-webkit-details-marker]:hidden">
                       <span className="mt-0.5 flex items-center justify-center">
-                        {kind === "allowed" && <CheckCircle2 className="size-3.5 text-mw-success" aria-hidden="true" />}
-                        {kind === "blocked" && <XCircle className="size-3.5 text-mw-danger" aria-hidden="true" />}
-                        {kind === "pending" && <Clock className="size-3.5 text-mw-warning" aria-hidden="true" />}
-                        {kind === "info" && <ShieldAlert className="size-3.5 text-mw-muted" aria-hidden="true" />}
+                        {kind === "allowed" && <CheckCircle2 className="size-3.5 text-emerald-300" aria-hidden="true" />}
+                        {kind === "blocked" && <XCircle className="size-3.5 text-rose-300" aria-hidden="true" />}
+                        {kind === "pending" && <Clock className="size-3.5 text-amber-300" aria-hidden="true" />}
+                        {kind === "info" && <ShieldAlert className="size-3.5 text-zinc-400" aria-hidden="true" />}
                       </span>
 
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-                          <span className="font-mono text-[11px] font-semibold text-mw-ink break-all">
+                          <span className="font-mono text-[11px] font-semibold text-zinc-100 break-all">
                             {item.tool ?? item.kind}
                           </span>
                           {item.rule && (
-                            <span className="rounded-[4px] border border-mw-border bg-mw-canvas px-1 py-0 font-mono text-[10px] font-semibold text-mw-brand">
+                            <span className="rounded-[4px] border border-slate-700 bg-[#0B0F18] px-1 py-0 font-mono text-[10px] font-semibold text-blue-300">
                               {item.rule}
                             </span>
                           )}
@@ -185,7 +187,7 @@ export function EventLogSection({
                       </div>
                     </summary>
 
-                    <dl className="mt-2 grid grid-cols-1 gap-x-3 gap-y-1 rounded-[6px] border border-mw-border bg-mw-canvas px-2.5 py-2 font-mono text-[10px] text-mw-ink sm:grid-cols-2">
+                    <dl className="mt-2 grid grid-cols-1 gap-x-3 gap-y-1 rounded-[6px] border border-slate-800 bg-[#090C12] px-2.5 py-2 font-mono text-[10px] text-zinc-200 sm:grid-cols-2">
                       <div className="min-w-0">
                         <dt className="inline text-mw-muted">kind: </dt>
                         <dd className="inline break-all">{item.kind}</dd>
