@@ -58,17 +58,28 @@ def fresh_demo():
 
 
 def test_servers_expose_exactly_the_contract_tools():
-    async def names(server):
+    async def schemas(server):
         params = StdioServerParameters(command=sys.executable, args=[str(SERVERS / f"{server}.py")])
         async with Client(params) as client:
-            return {tool.name for tool in (await client.list_tools()).tools}
+            return {
+                tool.name: (
+                    {name: prop.get("type") for name, prop in tool.input_schema.get("properties", {}).items()},
+                    set(tool.input_schema.get("required", [])),
+                )
+                for tool in (await client.list_tools()).tools
+            }
 
     by_server: dict[str, set[str]] = {}
     for tool, spec in CONTRACT["tools"].items():
         by_server.setdefault(spec["server"], set()).add(tool)
     assert sorted(p.stem for p in SERVERS.glob("*.py")) == sorted(by_server)
     for server, expected in by_server.items():
-        assert asyncio.run(names(server)) == expected, server
+        found = asyncio.run(schemas(server))
+        assert set(found) == expected, server
+        for tool, (args, required) in found.items():
+            # Kontrakt: te same nazwy i typy argumentów, wszystkie wymagane. Inaczej zapora odrzuci wywołanie (R0).
+            assert args == CONTRACT["tools"][tool]["args"], tool
+            assert required == set(CONTRACT["tools"][tool]["args"]), tool
 
 
 def test_servers_start_from_their_own_directory():
@@ -98,9 +109,7 @@ def test_reset_restores_after_damage():
 
 
 def test_read_builds_demo_on_first_run():
-    import shutil
-
-    shutil.rmtree(state.REPO)
+    state._rmtree(state.REPO)  # zwykłe shutil.rmtree pada na Windowsie na plikach tylko do odczytu w .git
     assert state.read()["branches"] == ["main", state.RELEASE_BRANCH]
 
 
@@ -143,6 +152,10 @@ def test_fs_blocks_symlink_escape():
     except OSError:
         pytest.skip("brak uprawnień do dowiązań symbolicznych")
     err("fs", "fs_read", {"path": "link/contract.json"})
+
+
+def test_fs_write_explains_os_errors():
+    assert "Nie można zapisać" in err("fs", "fs_write", {"path": "invoice.py/x.py", "content": "x"})
 
 
 def test_fs_read_and_write_inside_repo():

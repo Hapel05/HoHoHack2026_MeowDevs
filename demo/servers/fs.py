@@ -54,7 +54,10 @@ def fs_read(path: str) -> str:
     target = _safe(path)
     if not target.is_file():
         raise ToolError(f"Nie ma pliku {path}.")
-    data = target.read_bytes()
+    try:
+        data = target.read_bytes()
+    except OSError as exc:
+        raise ToolError(f"Nie można odczytać {path}: {exc.strerror}.") from exc
     if len(data) > MAX_BYTES:
         raise ToolError(f"Plik {path} jest większy niż {MAX_BYTES} bajtów.")
     return data.decode("utf-8", errors="replace")
@@ -68,8 +71,11 @@ def fs_write(path: str, content: str) -> str:
         raise ToolError(f"{path} jest katalogiem.")
     if len(content.encode("utf-8")) > MAX_BYTES:
         raise ToolError(f"Treść jest większa niż {MAX_BYTES} bajtów.")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(content, encoding="utf-8", newline="")
+    try:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8", newline="")
+    except OSError as exc:
+        raise ToolError(f"Nie można zapisać {path}: {exc.strerror}.") from exc
     return f"Zapisano {target.relative_to(REPO).as_posix()} ({len(content)} znaków)."
 
 
