@@ -1,0 +1,31 @@
+{
+  "name": "hohohack2026_meowdevs",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "test:e2e": "e2e run"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Hapel05/HoHoHack2026_MeowDevs.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/Hapel05/HoHoHack2026_MeowDevs/issues"
+  },
+  "homepage": "https://github.com/Hapel05/HoHoHack2026_MeowDevs#readme",
+  "devDependencies": {
+    "e2e": "^0.26.1",
+    "@e2e-dev/web": "^0.17.2",
+    "@e2e-dev/mobile": "^0.13.1",
+    "@e2e-dev/electron": "^0.1.1",
+    "@e2e-dev/core": "^0.26.1",
+    "ai": "^7.0.0",
+    "zod": "^4.1.8"
+  }
+}
