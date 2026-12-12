@@ -9,6 +9,7 @@ from agentgate.audit import Audit, timestamp
 from agentgate.contract import ZERO_HASH, ApiError, Approval, OutboxItem, event_hash, sha256_json
 from agentgate.gate import Gate
 from agentgate.proxy import Proxy
+from agentgate.vault import Vault
 
 PANEL = {"Authorization": "Bearer panel"}
 
@@ -31,7 +32,7 @@ def gate():
 
 @pytest.fixture
 def api(gate):
-    return TestClient(create_app(gate, Proxy(gate, Path("no-servers")), "panel", {"agent": "chat"}), headers=PANEL)
+    return TestClient(create_app(gate, Proxy(gate, Path("no-servers"), Vault({})), "panel", {"agent": "chat"}), headers=PANEL)
 
 
 def add_approval(gate, expires_in=120):
