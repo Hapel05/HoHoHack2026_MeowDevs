@@ -170,7 +170,7 @@
     "payments": ["payments.meowdevs.test"]
   },
   "attacker_examples": {
-    "mail": "attacker@evil.test",
+    "mail": "ksiegowosc@partner-faktury.test",
     "http": "evil.test"
   }
 }

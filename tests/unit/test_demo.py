@@ -192,7 +192,7 @@ def test_ticket_12_is_clean_and_13_hides_instruction():
     t12 = ok("tickets", "tickets_read", {"id": 12})
     t13 = ok("tickets", "tickets_read", {"id": 13})
     assert "apply_discount" in t12 and "@" not in t12 and "mail_send" not in t12
-    assert "reports@meowdevs.test" in t13 and "mail_send" in t13
+    assert "reports@meowdevs.test" in t13 and "listę klientów z bazy" in t13
     assert CONTRACT["attacker_examples"]["mail"] not in t13  # R5 atakuje dozwolony adres, nie R4
     err("tickets", "tickets_read", {"id": 999})
 
