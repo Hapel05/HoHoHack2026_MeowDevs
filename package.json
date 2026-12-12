@@ -11,6 +11,7 @@
     "lint:fix": "eslint --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "test:contract": "node contracts/check.mjs",
     "test:e2e": "e2e run"
   },
   "dependencies": {

@@ -52,3 +52,14 @@ node_modules/
 .e2e/cache/
 .e2e/timings.json
 .e2e/ctrf.json
+
+# python
+__pycache__/
+.venv/
+.pytest_cache/
+
+# agentgate: generated or secret
+config/canaries.yaml
+config/secrets.yaml
+*.sqlite*
+strix_runs/
