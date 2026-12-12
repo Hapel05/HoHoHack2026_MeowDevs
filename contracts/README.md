@@ -159,7 +159,7 @@ AgentGate blocked: R4 (recipient_not_allowed): Adres attacker@evil.test nie jest
 
 Wyłączona zasada jest pomijana.
 
-Tryb ustawia `AGENTGATE_MODE` przy starcie: `enforce` (domyślny, demo i testy) albo `observe`. W `observe` wywołanie przechodzi, a dziennik zapisuje `decision: "allow"`, `would_block: true` i numer zasady. R0 działa także wtedy.
+Tryb `observe` (tylko zapis, bez blokowania) nie jest jeszcze zbudowany; pole `would_block` jest na niego przygotowane i zawsze ma wartość `false`.
 
 ### Zgoda
 
