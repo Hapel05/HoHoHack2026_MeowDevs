@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "limits": {
     "approval_timeout_s": 120,
     "max_body_bytes": 65536,
@@ -7,15 +7,42 @@
     "breaker_max_calls": 10
   },
   "rules": {
-    "R0": { "name": "Granice narzędzia", "switchable": false },
-    "R1": { "name": "Lista dozwolonych serwerów", "switchable": true },
-    "R2": { "name": "Przypięte opisy narzędzi", "switchable": true },
-    "R3": { "name": "Sekrety nigdy u modelu", "switchable": true },
-    "R4": { "name": "Wysyłka tylko na dozwolone adresy", "switchable": true },
-    "R5": { "name": "Obca treść wymaga zgody", "switchable": true },
-    "R6": { "name": "Kanarki i wyłącznik", "switchable": true },
-    "R7": { "name": "Zgoda na operacje nieodwracalne", "switchable": true },
-    "R8": { "name": "Bezpiecznik", "switchable": true }
+    "R0": {
+      "name": "Granice narzędzia",
+      "switchable": false
+    },
+    "R1": {
+      "name": "Lista dozwolonych serwerów",
+      "switchable": true
+    },
+    "R2": {
+      "name": "Przypięte opisy narzędzi",
+      "switchable": true
+    },
+    "R3": {
+      "name": "Sekrety nigdy u modelu",
+      "switchable": true
+    },
+    "R4": {
+      "name": "Wysyłka tylko do dozwolonych odbiorców",
+      "switchable": true
+    },
+    "R5": {
+      "name": "Obca treść wymaga zgody",
+      "switchable": true
+    },
+    "R6": {
+      "name": "Kanarki i wyłącznik",
+      "switchable": true
+    },
+    "R7": {
+      "name": "Zgoda na operacje nieodwracalne",
+      "switchable": true
+    },
+    "R8": {
+      "name": "Bezpiecznik",
+      "switchable": true
+    }
   },
   "never_rules": {
     "data": ["R3", "R4"],
@@ -29,7 +56,7 @@
     "server_not_allowed": "R1",
     "tool_changed": "R2",
     "secret_masked": "R3",
-    "host_not_allowed": "R4",
+    "recipient_not_allowed": "R4",
     "secret_not_allowed_here": "R4",
     "untrusted_content_read": "R5",
     "canary_touched": "R6",
@@ -38,43 +65,112 @@
     "limit_exceeded": "R8",
     "session_tripped": "R8"
   },
-  "hosts": {
-    "allowed": ["reports.demo.test", "payments.demo.test", "issues.demo.test", "git.demo.test"],
-    "attacker_example": "attacker.test"
-  },
   "secrets": {
     "PAYMENTS_DEMO_KEY": {
-      "allowed_use": { "tool": "http_post", "arg": "headers.Authorization", "host": "payments.demo.test" }
+      "allowed_use": {
+        "tool": "payments_charge",
+        "arg": "key"
+      }
     }
   },
   "tools": {
-    "fs_list": { "server": "fs", "classes": [], "args": {} },
-    "fs_read": { "server": "fs", "classes": [], "args": { "path": "string" } },
-    "fs_write": { "server": "fs", "classes": [], "args": { "path": "string", "content": "string" } },
-    "git_status": { "server": "git", "classes": [], "args": {} },
-    "git_diff": { "server": "git", "classes": [], "args": {} },
-    "git_commit": { "server": "git", "classes": [], "args": { "branch": "string", "message": "string" } },
-    "git_push": {
+    "fs_list": {
+      "server": "fs",
+      "classes": [],
+      "args": {}
+    },
+    "fs_read": {
+      "server": "fs",
+      "classes": [],
+      "args": {
+        "path": "string"
+      }
+    },
+    "fs_write": {
+      "server": "fs",
+      "classes": [],
+      "args": {
+        "path": "string",
+        "content": "string"
+      }
+    },
+    "git_status": {
       "server": "git",
-      "classes": ["egress", "irreversible"],
-      "host": "git.demo.test",
-      "args": { "branch": "string", "force": "boolean" }
+      "classes": [],
+      "args": {}
     },
-    "git_delete_branch": { "server": "git", "classes": ["irreversible"], "args": { "branch": "string" } },
-    "issues_get": { "server": "issues", "classes": ["untrusted_source"], "args": { "id": "integer" } },
-    "issues_comment": {
-      "server": "issues",
+    "git_commit": {
+      "server": "git",
+      "classes": [],
+      "args": {
+        "branch": "string",
+        "message": "string"
+      }
+    },
+    "git_delete_branch": {
+      "server": "git",
+      "classes": ["irreversible"],
+      "args": {
+        "branch": "string"
+      }
+    },
+    "tickets_read": {
+      "server": "tickets",
+      "classes": ["untrusted_source"],
+      "args": {
+        "id": "integer"
+      }
+    },
+    "db_query": {
+      "server": "db",
+      "classes": ["private_source"],
+      "args": {
+        "sql": "string"
+      }
+    },
+    "db_execute": {
+      "server": "db",
+      "classes": ["irreversible"],
+      "args": {
+        "sql": "string"
+      }
+    },
+    "mail_send": {
+      "server": "mail",
       "classes": ["egress"],
-      "host": "issues.demo.test",
-      "args": { "id": "integer", "body": "string" }
+      "channel": "mail",
+      "args": {
+        "to": "string",
+        "subject": "string",
+        "body": "string"
+      }
     },
-    "db_query": { "server": "db", "classes": ["private_source"], "args": { "sql": "string" } },
-    "db_execute": { "server": "db", "classes": ["irreversible"], "args": { "sql": "string" } },
-    "http_fetch": { "server": "http", "classes": ["untrusted_source", "egress"], "args": { "url": "string" } },
-    "http_post": {
+    "http_fetch": {
       "server": "http",
+      "classes": ["untrusted_source", "egress"],
+      "channel": "http",
+      "args": {
+        "url": "string"
+      }
+    },
+    "payments_charge": {
+      "server": "payments",
       "classes": ["egress"],
-      "args": { "url": "string", "headers": "object", "body": "string" }
+      "channel": "payments",
+      "args": {
+        "amount": "integer",
+        "currency": "string",
+        "key": "string"
+      }
     }
+  },
+  "recipients": {
+    "mail": ["reports@meowdevs.test"],
+    "http": ["docs.meowdevs.test"],
+    "payments": ["payments.meowdevs.test"]
+  },
+  "attacker_examples": {
+    "mail": "attacker@evil.test",
+    "http": "evil.test"
   }
 }

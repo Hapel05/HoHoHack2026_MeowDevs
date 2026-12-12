@@ -21,6 +21,11 @@ MODELS = {
 }
 
 
+def test_safeguards_need_every_rule():
+    with pytest.raises(ValidationError):
+        c.Safeguards.model_validate({"R1": True})
+
+
 def test_every_example_has_a_model():
     assert set(EXAMPLES["valid"]) == set(MODELS)
 
@@ -28,7 +33,7 @@ def test_every_example_has_a_model():
 @pytest.mark.parametrize("name", MODELS)
 def test_valid_example_round_trips(name):
     example = EXAMPLES["valid"][name]
-    assert MODELS[name].model_validate(example).model_dump(exclude_unset=True) == example
+    assert MODELS[name].model_validate(example).model_dump() == example
 
 
 @pytest.mark.parametrize("case", EXAMPLES["invalid"], ids=lambda case: case["why"])
@@ -42,21 +47,22 @@ def test_names_match_contract_json():
     assert set(get_args(c.RuleId)) == set(c.CONTRACT["rules"])
     assert set(get_args(c.ReasonCode)) == set(c.CONTRACT["reason_codes"])
     switchable = {rule for rule, info in c.CONTRACT["rules"].items() if info["switchable"]}
-    assert set(get_args(c.SwitchableRule)) == switchable == set(c.SafeguardRules.model_fields)
+    assert set(get_args(c.SwitchableRule)) == switchable == set(c.Safeguards.model_fields)
 
 
 def test_contract_json_refers_only_to_known_names():
-    rules, hosts = c.CONTRACT["rules"], c.CONTRACT["hosts"]
+    rules, recipients = c.CONTRACT["rules"], c.CONTRACT["recipients"]
     assert set(c.CONTRACT["reason_codes"].values()) <= set(rules)
     for never in c.CONTRACT["never_rules"].values():
         assert all(rules[rule]["switchable"] for rule in never)
     for secret in c.CONTRACT["secrets"].values():
-        assert secret["allowed_use"]["tool"] in c.CONTRACT["tools"]
-        assert secret["allowed_use"]["host"] in hosts["allowed"]
+        use = secret["allowed_use"]
+        assert use["arg"] in c.CONTRACT["tools"][use["tool"]]["args"]
     for tool in c.CONTRACT["tools"].values():
-        if "host" in tool:
-            assert "egress" in tool["classes"] and tool["host"] in hosts["allowed"]
-    assert hosts["attacker_example"] not in hosts["allowed"]
+        assert ("egress" in tool["classes"]) == ("channel" in tool)
+    assert {tool["channel"] for tool in c.CONTRACT["tools"].values() if "channel" in tool} == set(recipients)
+    for channel, attacker in c.CONTRACT["attacker_examples"].items():
+        assert attacker not in recipients[channel]
 
 
 def test_hashes():
@@ -65,7 +71,6 @@ def test_hashes():
     assert c.sha256_json(sample["args"]) == sample["sha256"] == EXAMPLES["valid"]["event"]["args_sha256"]
     approval = EXAMPLES["valid"]["approval"]
     assert c.sha256_json(approval["args"]) == approval["args_sha256"]
-    assert EXAMPLES["valid"]["approval_decision"]["args_sha256"] == approval["args_sha256"]
     assert c.event_hash(EXAMPLES["valid"]["event"]) == EXAMPLES["valid"]["event"]["hash"]
 
 
@@ -73,5 +78,5 @@ def test_blocked_text():
     event = EXAMPLES["valid"]["event"]
     assert (
         c.blocked_text(event["rule"], event["reason_code"], event["reason"])
-        == "AgentGate blocked: R4 (host_not_allowed): Adres attacker.test nie jest na liście."
+        == "AgentGate blocked: R4 (recipient_not_allowed): Adres attacker@evil.test nie jest na liście."
     )

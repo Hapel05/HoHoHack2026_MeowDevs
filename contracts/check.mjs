@@ -25,6 +25,7 @@ for (const [name, schema] of Object.entries(schemas)) assert.deepEqual(schema.pa
 for (const { format, change, why } of invalid)
   assert.equal(schemas[format].safeParse({ ...valid[format], ...change }).success, false, why);
 
+assert.equal(c.safeguards.safeParse({ R1: true }).success, false, "safeguards need every rule");
 assert.deepEqual(sorted(c.toolName.options), sorted(Object.keys(contract.tools)));
 assert.deepEqual(sorted(c.ruleId.options), sorted(Object.keys(contract.rules)));
 assert.deepEqual(sorted(c.reasonCode.options), sorted(Object.keys(contract.reason_codes)));

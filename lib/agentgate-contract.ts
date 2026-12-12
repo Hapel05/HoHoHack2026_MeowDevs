@@ -9,16 +9,14 @@ export const toolName = z.enum([
   "fs_read",
   "fs_write",
   "git_status",
-  "git_diff",
   "git_commit",
-  "git_push",
   "git_delete_branch",
-  "issues_get",
-  "issues_comment",
+  "tickets_read",
   "db_query",
   "db_execute",
+  "mail_send",
   "http_fetch",
-  "http_post",
+  "payments_charge",
 ]);
 export const reasonCode = z.enum([
   "unknown_tool",
@@ -27,7 +25,7 @@ export const reasonCode = z.enum([
   "server_not_allowed",
   "tool_changed",
   "secret_masked",
-  "host_not_allowed",
+  "recipient_not_allowed",
   "secret_not_allowed_here",
   "untrusted_content_read",
   "canary_touched",
@@ -95,14 +93,11 @@ export const approval = z.strictObject({
   labels: z.array(label),
 });
 
-export const approvalDecision = z.strictObject({ decision: z.enum(["approve", "deny"]), args_sha256: sha256 });
+export const approvalDecision = z.strictObject({ decision: z.enum(["approve", "deny"]) });
 
-const mode = z.enum(["enforce", "observe"]);
-export const safeguards = z.strictObject({ mode, rules: z.record(switchableRule, z.boolean()) });
-export const safeguardsPatch = z.strictObject({
-  mode: mode.optional(),
-  rules: z.partialRecord(switchableRule, z.boolean()).optional(),
-});
+export const safeguards = z.record(switchableRule, z.boolean());
+// Only the rules that change; the others keep their value.
+export const safeguardsPatch = z.partialRecord(switchableRule, z.boolean());
 
 export const session = z.strictObject({
   id: sessionId,
@@ -117,10 +112,10 @@ export const outboxItem = z.strictObject({
   ts: timestamp,
   session_id: sessionId,
   call_id: callId,
-  tool: toolName,
-  host: z.string(),
-  path: z.string(),
-  body: z.string(),
+  channel: z.enum(["mail", "http", "payments"]),
+  to: z.string(),
+  subject: z.string().nullable(),
+  body: z.string().nullable(),
   secrets_used: z.array(z.string()),
 });
 
@@ -136,6 +131,7 @@ export const eventsResponse = z.strictObject({ events: z.array(event) });
 export const approvalsResponse = z.strictObject({ approvals: z.array(approval) });
 export const sessionsResponse = z.strictObject({ sessions: z.array(session) });
 export const outboxResponse = z.strictObject({ items: z.array(outboxItem) });
+export const okResponse = z.strictObject({ ok: z.literal(true) });
 
 export type GateEvent = z.infer<typeof event>;
 export type Approval = z.infer<typeof approval>;
