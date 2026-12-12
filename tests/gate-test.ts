@@ -2,7 +2,7 @@
 import { test as base } from "@e2e-dev/web";
 import { expect, type Screen } from "e2e";
 
-import { callTool, denyPending, startFresh, type ToolResult } from "./agentgate";
+import { callTool, denyPending, printEvidence, startFresh, type ToolResult } from "./agentgate";
 
 // Zgoda czeka do 120 s, a czat odpowiada dopiero po niej.
 export const SETTLE = { timeout: 150_000, intervals: [1_000] };
@@ -18,6 +18,7 @@ export const test = base.extend<{ fresh: void; attacker: Attacker }>({
         await use();
       } finally {
         await denyPending();
+        await printEvidence();
       }
     },
     { auto: true },

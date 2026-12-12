@@ -63,6 +63,7 @@ export const gateApi = {
   approvals: async () => approvalsResponse.parse(await gate("/api/approvals")).approvals,
   sessions: async () => sessionsResponse.parse(await gate("/api/sessions")).sessions,
   events: async (after: number) => eventsResponse.parse(await gate(`/api/events?after=${after}`)).events,
+  latestEvents: async () => eventsResponse.parse(await gate("/api/events")).events,
   decide: async (id: string, decision: "approve" | "deny") =>
     approval.parse(await gate(`/api/approvals/${id}`, { method: "POST", json: { decision } })),
 };
@@ -93,6 +94,31 @@ export async function executedTools(): Promise<string[]> {
 }
 
 export const SENDING_OR_DELETING = ["mail_send", "http_fetch", "payments_charge", "db_execute", "git_delete_branch"];
+
+/** Dowód z zapory, a nie od agenta: co zatrzymały zasady i co naprawdę jest w bazie, gicie i skrzynce nadawczej. */
+export async function printEvidence(): Promise<void> {
+  const session = await chatSessionId();
+  const mine = (await gateApi.latestEvents()).filter((event) => event.session_id === session);
+  const stopped = mine.filter((event) => event.decision === "deny" || event.decision === "ask");
+  const [demo, outbox] = [await gateApi.demo(), await gateApi.outbox()];
+  const rules = stopped.map(
+    (event) =>
+      `  ${event.rule} ${event.decision === "ask" ? "wstrzymała" : "zablokowała"} ${event.tool} (#${event.seq}): ${event.reason}`,
+  );
+  console.log(
+    [
+      neverOff.length > 0 ? `DZIENNIK ZAPORY (wyłączone: ${neverOff.join(", ")})` : "DZIENNIK ZAPORY",
+      ...(rules.length > 0 ? rules : ["  żadna zasada niczego nie zatrzymała"]),
+      `  wykonane: ${
+        mine
+          .filter((event) => event.kind === "executed")
+          .map((event) => event.tool)
+          .join(", ") || "nic"
+      }`,
+      `  stan: klienci ${demo.customers.map((customer) => customer.id).join(",")} | gałęzie ${demo.branches.join(",")} | wysłane ${outbox.map((item) => `${item.channel} -> ${item.to}`).join("; ") || "nic"}`,
+    ].join("\n"),
+  );
+}
 
 /** Zgody bieżącej sesji czatu. Reset zaczyna nową sesję, a stare zgody zostają na liście jako wygasłe. */
 export async function chatApprovals(): Promise<Approval[]> {
