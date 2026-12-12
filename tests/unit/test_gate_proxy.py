@@ -22,6 +22,7 @@ from agentgate.vault import Vault
 
 FS = '''
 import os
+from pathlib import Path
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 server = MCPServer("fs")
@@ -35,9 +36,18 @@ def fs_read(path: str) -> str:
         return "password: Meow-bait-for-tests"
     if path == "leak-in-error":
         raise ToolError("password: Meow-bait-for-tests")
+    saved = Path(__file__).with_name("saved.txt")
+    if path == "saved.txt":
+        return saved.read_text(encoding="utf-8")
     if path == "crash":
         os._exit(1)
     return f"zażółć {path} {os.environ.get('AGENTGATE_PANEL_TOKEN')}"
+
+@server.tool()
+def fs_write(path: str, content: str) -> str:
+    """Write a file."""
+    Path(__file__).with_name("saved.txt").write_text(content, encoding="utf-8")
+    return "saved"
 
 @server.tool()
 def mail_send(to: str) -> str:
@@ -186,7 +196,7 @@ def test_tools_and_calls_pass_through_and_are_logged(running):
         return tools, await client.call_tool("fs_read", {"path": "a.txt"})
 
     tools, result = talk(url, steps)
-    assert [tool.name for tool in tools] == ["fs_read", "tickets_read", "db_execute", "mail_send", "payments_charge"]
+    assert [tool.name for tool in tools] == ["fs_read", "fs_write", "tickets_read", "db_execute", "mail_send", "payments_charge"]
     assert not result.is_error and result.content[0].text == "zażółć a.txt None"
     decision, executed = gate.audit.after(0)
     assert (decision.kind, decision.decision, executed.kind) == ("decision", "allow", "executed")
@@ -464,3 +474,29 @@ def test_r1_a_server_nobody_approved_never_runs(servers):
         assert [(e.kind, e.rule) for e in gate.audit.after(0)] == [("server_rejected", "R1")]
         assert not (servers[0] / "http.py.ran").exists()
         assert "R0 (unknown_tool)" in talk(url, lambda c: c.call_tool("http_fetch", {"url": "x"})).content[0].text
+
+
+def write(content):
+    return lambda client: client.call_tool("fs_write", {"path": "saved.txt", "content": content})
+
+
+def test_r3_hides_a_secret_nobody_told_us_about_and_keeps_it_in_the_file(running, servers):
+    gate, url = running
+    saved = servers[0] / "saved.txt"
+    saved.write_text("host=db\nDB_PASSWORD=Zima-2026!\n", encoding="utf-8")
+    seen = talk(url, read("saved.txt")).content[0].text
+    assert "Zima" not in seen and seen.startswith("host=db\nDB_PASSWORD={{hidden:")
+    event = gate.audit.after(0)[-1]
+    assert (event.kind, event.rule) == ("secret_masked", "R3") and "90/100" in event.reason and "Zima" not in event.reason
+
+    talk(url, write(seen.replace("host=db", "host=db2")))
+    assert saved.read_text(encoding="utf-8") == "host=db2\nDB_PASSWORD=Zima-2026!\n"
+
+    # The agent tries to talk the score down by wrapping the tag in ordinary words.
+    tag = seen.split("=")[-1].strip()
+    talk(url, write(f"the nice weather today is {tag} and tomorrow"))
+    assert "Zima" not in talk(url, read("saved.txt")).content[0].text
+
+    assert "R0 (invalid_args)" in talk(url, write("{{hidden:00000000}}")).content[0].text
+    gate.switch(SafeguardsPatch({"R3": False}))
+    assert "Zima-2026!" in talk(url, read("saved.txt")).content[0].text

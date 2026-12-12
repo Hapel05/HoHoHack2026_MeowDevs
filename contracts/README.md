@@ -113,12 +113,20 @@ W skrzynce nie ma wartości sekretów. `secrets_used` podaje nazwy sekretów, kt
 | R0     | Nieznane narzędzie, złe argumenty, zła ścieżka: odmowa. Nie da się jej wyłączyć                           |
 | R1     | Uruchamiamy tylko serwery z listy, o zgodnym skrócie pliku                                                |
 | R2     | Narzędzie ze zmienionym opisem znika z listy                                                              |
-| R3     | Wartość sekretu w odpowiedzi narzędzia zamieniamy na uchwyt                                               |
+| R3     | Sekret z sejfu w odpowiedzi zamieniamy na uchwyt, a nieznany, ale podejrzany ciąg na `{{hidden:...}}`     |
 | R4     | `egress` tylko do dozwolonych odbiorców; sekret tylko w dozwolonym miejscu. Człowiek nie może tego obejść |
 | R5     | Sesja z `untrusted_read`: każde `egress` i `irreversible` wymaga zgody                                    |
 | R6     | Dotknięcie kanarka zamraża sesję                                                                          |
 | R7     | Każde `irreversible` wymaga zgody                                                                         |
 | R8     | Ponad 10 wywołań `egress` lub `irreversible` w 60 s zatrzymuje sesję                                      |
+
+**Nieznane sekrety (R3).** `agentgate/detect.py` przegląda każdą odpowiedź, zanim dostanie ją agent. Decyduje zwykły kod:
+
+1. Znane formaty, np. `sk-`, `AKIA`, `ghp_`, klucz prywatny, hasło w adresie bazy: ryzyko 100.
+2. Wartość przy nazwie typu `PASSWORD=`, `apiKey:`, `hasło:`: ryzyko 90.
+3. Ciąg od 20 znaków, który nie składa się ze słów i ma losowe znaki: ryzyko 0–100, ukrywamy od 50.
+
+Agent widzi `{{hidden:1a2b3c4d}}`, a dziennik tylko liczbę ryzyka. Przy `fs_write` zapora odtwarza prawdziwą treść, żeby zapis pliku nie skasował hasła. Nie wykryjemy hasła będącego zwykłym słowem ani samego ciągu szesnastkowego bez nazwy, bo tak samo wyglądają skróty commitów.
 
 **R1 i R2 na żywo.** Zatwierdzone skróty plików i opisów są w `config/pins.json`. Zapora sprawdza je przy starcie, przy każdej liście narzędzi i przy każdym wywołaniu, więc podmiana działa od razu, bez restartu:
 

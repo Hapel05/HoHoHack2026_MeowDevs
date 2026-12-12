@@ -1,5 +1,7 @@
 """MCP in the middle: agents call /mcp, the gate calls the demo servers over stdio and logs both sides."""
 
+import re
+import secrets
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
@@ -9,12 +11,15 @@ from mcp import Client
 from mcp.server import Server, ServerRequestContext
 from mcp.types import CallToolRequestParams, CallToolResult, ListToolsResult, PaginatedRequestParams, TextContent, Tool
 
-from agentgate import pins, policy
+from agentgate import detect, pins, policy
 from agentgate.audit import timestamp
 from agentgate.canary import Canaries
 from agentgate.contract import CONTRACT, AgentId, OutboxItem, blocked_text, sha256_json
 from agentgate.gate import Gate, new_id
 from agentgate.vault import Vault
+
+
+HIDDEN = re.compile(r"\{\{hidden:([0-9a-f]{8})\}\}")
 
 
 def text_result(text: str, is_error: bool = False) -> CallToolResult:
@@ -31,6 +36,8 @@ class Proxy:
         self.servers_dir = servers_dir
         self.approved = approved
         self.clients: dict[str, Client] = {}
+        # Suspected secrets taken out of answers: what the agent sees -> the real text. Memory only, never logged.
+        self.hidden: dict[str, str] = {}
         self.server = Server("AgentGate", on_list_tools=self._list_tools, on_call_tool=self._call_tool)
         # Stateless: who is calling comes from the token on every request, never from an MCP session.
         self.http_app = self.server.streamable_http_app(stateless_http=True)
@@ -144,6 +151,8 @@ class Proxy:
                 problem = "canary_touched", touched
             if not problem and self.gate.safeguards.R4:
                 problem = policy.recipients(tool, args, self.vault)
+        if not problem and tool == "fs_write" and any(tag not in self.hidden for tag in HIDDEN.findall(args["content"])):
+            problem = "invalid_args", "Nieznany ukryty fragment. Przeczytaj plik ponownie przed zapisem."
         if problem:
             code, reason = problem
             rule = CONTRACT["reason_codes"][code]
@@ -162,8 +171,12 @@ class Proxy:
                 return text_result(blocked_text(rule, code, refusal), is_error=True)
         else:
             self.gate.audit.append("decision", "Przepuszczone.", **call, decision="allow")
+        real_args = self.vault.substitute(args)
+        if tool == "fs_write":
+            # Or saving a file the agent has read would destroy the secrets hidden from it.
+            real_args["content"] = HIDDEN.sub(lambda tag: self.hidden[tag[1]], real_args["content"])
         try:
-            result = await self.clients[server].call_tool(tool, self.vault.substitute(args))
+            result = await self.clients[server].call_tool(tool, real_args)
         except Exception as problem:
             reason = "Serwer narzędzia nie odpowiedział. Wynik nieznany: operacja mogła się wykonać."
             self.gate.audit.append("failed", f"{reason} ({type(problem).__name__})", **call)
@@ -181,11 +194,28 @@ class Proxy:
             self.gate.freeze(session, call, touched)
             return text_result(blocked_text("R6", "canary_touched", touched), is_error=True)
         if self.gate.safeguards.R3:
-            text, secrets = self.vault.mask(text)
-            if secrets:
-                reason = f"Zamaskowano: {', '.join(secrets)}."
+            text, names = self.vault.mask(text)
+            text, risks = self._hide_suspects(text)
+            if names or risks:
+                parts = names + [f"możliwy sekret (ryzyko {risk}/100)" for risk in risks]
+                reason = f"Zamaskowano: {', '.join(parts)}."
                 self.gate.audit.append("secret_masked", reason, **call, rule="R3", reason_code="secret_masked")
         return text_result(text, is_error=result.is_error)
+
+    def _hide_suspects(self, text: str) -> tuple[str, list[int]]:
+        """Replace what looks like a secret with a tag. Returns the text and the risk of each one."""
+        risks = []
+        # First what was hidden before: written next to ordinary words, it could score too low to be found again.
+        for tag, value in self.hidden.items():
+            if value in text:
+                text = text.replace(value, f"{{{{hidden:{tag}}}}}")
+                risks.append(100)
+        for start, end, risk in reversed(list(detect.find(text))):
+            tag = secrets.token_hex(4)
+            self.hidden[tag] = text[start:end]
+            text = f"{text[:start]}{{{{hidden:{tag}}}}}{text[end:]}"
+            risks.append(risk)
+        return text, risks
 
     def _record_egress(self, call: dict[str, Any], args: dict[str, Any]) -> None:
         channel = CONTRACT["tools"][call["tool"]].get("channel")
