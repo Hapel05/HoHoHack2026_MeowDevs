@@ -15,7 +15,34 @@ function buildUpstreamUrl(segments: string[], search: string): string | null {
   return `${getAgentGateUrl()}/api/${encodedPath}${search}`;
 }
 
+function isSameOriginPost(request: NextRequest): boolean {
+  const fetchSite = request.headers.get("sec-fetch-site");
+  if (fetchSite && fetchSite !== "same-origin") {
+    return false;
+  }
+
+  const origin = request.headers.get("origin");
+  if (!origin) {
+    return false;
+  }
+
+  const expectedHost = request.headers.get("host") ?? request.nextUrl.host;
+  try {
+    const parsed = new URL(origin);
+    return (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.host === expectedHost;
+  } catch {
+    return false;
+  }
+}
+
 async function proxyToAgentGate(request: NextRequest, context: GateRouteContext, method: "GET" | "POST") {
+  if (method === "POST" && !isSameOriginPost(request)) {
+    return Response.json(
+      { error: { code: "forbidden", message: "Żądanie POST do panelu wymaga nagłówka Origin z tego samego adresu." } },
+      { status: 403 },
+    );
+  }
+
   const { path } = await context.params;
   const upstreamUrl = buildUpstreamUrl(path, request.nextUrl.search);
 
