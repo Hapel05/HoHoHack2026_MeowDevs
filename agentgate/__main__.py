@@ -9,6 +9,7 @@ import uvicorn
 from agentgate.api import create_app
 from agentgate.audit import Audit
 from agentgate.gate import Demo, Gate
+from agentgate.proxy import Proxy
 
 TOKENS = {"AGENTGATE_TOKEN_CHAT": "chat", "AGENTGATE_TOKEN_CLAUDE_CODE": "claude-code"}
 
@@ -38,8 +39,10 @@ def main() -> None:
     values = [os.environ.get(name, "") for name in names]
     if not all(values) or len(set(values)) < len(values):
         raise SystemExit(f"Ustaw w .env.local różne, niepuste wartości: {', '.join(names)}")
+    gate = Gate(Audit("agentgate.sqlite"), load_demo())
     app = create_app(
-        Gate(Audit("agentgate.sqlite"), load_demo()),
+        gate,
+        Proxy(gate, Path("demo/servers").resolve()),
         panel_token=os.environ["AGENTGATE_PANEL_TOKEN"],
         agent_tokens={os.environ[name]: agent for name, agent in TOKENS.items()},
     )

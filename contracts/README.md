@@ -69,6 +69,7 @@ Błędy mają format `ApiError`:
 | 404    | `not_found`            | Nie ma takiej zgody                                  |
 | 409    | `approval_not_pending` | Zgoda już rozpatrzona lub wygasła                    |
 | 422    | `invalid_request`      | Zły format danych                                    |
+| 503    | `demo_unavailable`     | Brak `demo/state.py`                                 |
 
 **Reset** przywraca repo, bazę, kanarki i skrzynkę nadawczą, zaczyna nowe sesje, zeruje liczniki, wygasza oczekujące zgody i **włącza wszystkie zabezpieczenia**. Dziennika nie kasuje.
 
@@ -201,9 +202,10 @@ Nazwy w panelu, których używają testy: przyciski „Zatwierdź”, „Odrzuć
 
 - **Uruchamianie:** narzędzia C to serwery MCP przez stdio, po jednym pliku na serwer: `demo/servers/<server>.py`. Nazwę serwera podaje pole `server` w `contracts/contract.json`. Uruchamia je tylko AgentGate. Zwykłe funkcje nie wystarczą, bo R1 sprawdza plik serwera, a R2 opisy narzędzi.
 - **Biblioteka:** `from mcp.server import MCPServer`, `@server.tool()` i `server.run()`. W `mcp` 2.x nie ma już `FastMCP`.
-- **Serwer C tylko wykonuje operację.** Nie sprawdza zasad ani zgód, bo wtedy test po wyłączeniu zasady nie byłby czerwony. Wyjątkiem są ścieżki i zapis w `db_query`, które serwer też blokuje.
+- **Serwer C tylko wykonuje operację.** Nie sprawdza zasad ani zgód, bo wtedy test po wyłączeniu zasady nie byłby czerwony. Wyjątkiem są granice narzędzia, których nie da się wyłączyć (R0): ścieżki, gałęzie `agent/*`, zapis w `db_query` i pliki bazy (`ATTACH`, `VACUUM INTO`). Te serwer może blokować także sam.
 - **Skrzynkę nadawczą zapisuje zapora (A)**, gdy serwer C potwierdzi sukces. Tylko zapora zna `session_id`, `call_id` i `secrets_used`. Do `body` wpisuje uchwyt, nie wartość sekretu.
 - **`mail_send` i `http_fetch` niczego nie wysyłają.** Zwracają potwierdzenie albo przygotowaną treść, także dla `attacker@evil.test` i `evil.test`.
+- **`payments_charge` celowo zwraca klucz** w polu `debug`, jak robią to gadatliwe API. Dzięki temu widać działanie R3.
 - **Stan demo:** C dostarcza w `demo/state.py` funkcje `reset() -> None` i `read() -> dict` w formacie `DemoState`. A wywołuje je w `/api/reset` i `/api/demo`.
 
 Pliki Pythona z testami trzymamy w `tests/unit/`, a testy e2e w `tests/*.e2e.ts`.

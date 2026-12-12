@@ -1,4 +1,5 @@
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -7,6 +8,7 @@ from agentgate.api import create_app
 from agentgate.audit import Audit, timestamp
 from agentgate.contract import ZERO_HASH, ApiError, Approval, OutboxItem, event_hash, sha256_json
 from agentgate.gate import Gate
+from agentgate.proxy import Proxy
 
 PANEL = {"Authorization": "Bearer panel"}
 
@@ -29,7 +31,7 @@ def gate():
 
 @pytest.fixture
 def api(gate):
-    return TestClient(create_app(gate, "panel", {"agent": "chat"}), headers=PANEL)
+    return TestClient(create_app(gate, Proxy(gate, Path("no-servers")), "panel", {"agent": "chat"}), headers=PANEL)
 
 
 def add_approval(gate, expires_in=120):

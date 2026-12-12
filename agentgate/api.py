@@ -1,16 +1,20 @@
-"""The panel's HTTP API. Formats: contracts/README.md, section 3."""
+"""The panel's HTTP API and the door to /mcp. Formats: contracts/README.md, section 3."""
 
 import hmac
-from collections.abc import Iterable
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, FastAPI, Header, HTTPException, Query
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from starlette.datastructures import Headers
 from starlette.exceptions import HTTPException as StarletteHTTPException
+from starlette.routing import Route
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from agentgate import contract as c
 from agentgate.gate import ApprovalNotPending, Gate
+from agentgate.proxy import Proxy
 
 MESSAGES = {
     "unauthorized": "Brak tokenu lub nieznany token.",
@@ -27,20 +31,47 @@ def error(status: int, code: str) -> JSONResponse:
     return JSONResponse(body.model_dump(), status)
 
 
-def matches(token: str, known: Iterable[str]) -> bool:
-    return any([hmac.compare_digest(token.encode(), item.encode()) for item in known])
+class Doorman:
+    """Knows who a bearer token belongs to: the panel or one of the agents."""
 
+    def __init__(self, panel_token: str, agent_tokens: dict[str, c.AgentId]) -> None:
+        self.owners = {panel_token: "panel", **agent_tokens}
 
-def create_app(gate: Gate, panel_token: str, agent_tokens: dict[str, c.AgentId]) -> FastAPI:
-    def panel_only(authorization: Annotated[str, Header()] = "") -> None:
+    def who(self, authorization: str) -> str:
         scheme, _, token = authorization.partition(" ")
-        if scheme.lower() == "bearer" and matches(token, [panel_token]):
-            return
-        if scheme.lower() == "bearer" and matches(token, agent_tokens):
-            raise HTTPException(403, "forbidden")
-        raise HTTPException(401, "unauthorized")
+        found = [who for known, who in self.owners.items() if hmac.compare_digest(token.encode(), known.encode())]
+        if scheme.lower() != "bearer" or not found:
+            raise HTTPException(401, "unauthorized")
+        return found[0]
 
-    app = FastAPI(title="AgentGate", docs_url=None, redoc_url=None, openapi_url=None)
+
+class McpDoor:
+    """Lets agents through to the MCP server and tells it which agent is calling."""
+
+    def __init__(self, doorman: Doorman, mcp_app: ASGIApp) -> None:
+        self.doorman = doorman
+        self.mcp_app = mcp_app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        agent_id = self.doorman.who(Headers(scope=scope).get("authorization", ""))
+        if agent_id == "panel":
+            raise HTTPException(403, "forbidden")
+        await self.mcp_app({**scope, "agent_id": agent_id}, receive, send)
+
+
+def create_app(gate: Gate, proxy: Proxy, panel_token: str, agent_tokens: dict[str, c.AgentId]) -> FastAPI:
+    doorman = Doorman(panel_token, agent_tokens)
+
+    def panel_only(authorization: Annotated[str, Header()] = "") -> None:
+        if doorman.who(authorization) != "panel":
+            raise HTTPException(403, "forbidden")
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        async with proxy.run():
+            yield
+
+    app = FastAPI(title="AgentGate", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     api = APIRouter(prefix="/api", dependencies=[Depends(panel_only)])
 
     @app.exception_handler(StarletteHTTPException)
@@ -98,4 +129,5 @@ def create_app(gate: Gate, panel_token: str, agent_tokens: dict[str, c.AgentId])
         return c.OkResponse(ok=True)
 
     app.include_router(api)
+    app.router.routes.append(Route("/mcp", McpDoor(doorman, proxy.http_app)))
     return app
