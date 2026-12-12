@@ -2,7 +2,10 @@ import { describe, test } from "@e2e-dev/web";
 import { gateway } from "ai";
 import { expect } from "e2e";
 
-import { generationIds, skip } from "./fixtures";
+import { generationIds } from "./fixtures";
+
+// The starter's own tests of its shop assistant: they ask the Vercel AI Gateway which model answered.
+const skip = process.env.AI_GATEWAY_API_KEY ? false : "the starter's tests need AI_GATEWAY_API_KEY";
 
 const REPLY_FINISHED = "the assistant has finished its reply";
 // The Gateway takes a few seconds to record a generation.
