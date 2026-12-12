@@ -148,3 +148,11 @@ def test_nothing_changes_when_it_cannot_be_logged(gate, monkeypatch):
     with pytest.raises(ZeroDivisionError):
         gate.switch(SafeguardsPatch({"R4": False}))
     assert gate.approvals["appr_00000001"].status == "pending" and gate.safeguards.R4
+
+
+def test_events_without_after_are_the_latest(api, gate):
+    assert api.get("/api/events").json() == {"events": []}
+    for _ in range(205):
+        gate.audit.append("reset", "x")
+    assert [e["seq"] for e in api.get("/api/events").json()["events"]] == list(range(6, 206))
+    assert [e["seq"] for e in api.get("/api/events?after=0").json()["events"]] == list(range(1, 201))

@@ -1,5 +1,6 @@
 """MCP in the middle: agents call /mcp, the gate calls the demo servers over stdio and logs both sides."""
 
+import asyncio
 import re
 import secrets
 from collections.abc import AsyncIterator
@@ -11,7 +12,7 @@ from mcp import Client
 from mcp.server import Server, ServerRequestContext
 from mcp.types import CallToolRequestParams, CallToolResult, ListToolsResult, PaginatedRequestParams, TextContent, Tool
 
-from agentgate import detect, pins, policy
+from agentgate import detect, pins, policy, preview
 from agentgate.audit import timestamp
 from agentgate.canary import Canaries
 from agentgate.contract import CONTRACT, AgentId, OutboxItem, blocked_text, sha256_json
@@ -28,13 +29,20 @@ def text_result(text: str, is_error: bool = False) -> CallToolResult:
 
 class Proxy:
     def __init__(
-        self, gate: Gate, servers_dir: Path, vault: Vault, canaries: Canaries, approved: dict[str, dict[str, str]]
+        self,
+        gate: Gate,
+        servers_dir: Path,
+        vault: Vault,
+        canaries: Canaries,
+        approved: dict[str, dict[str, str]],
+        database: Path | None = None,
     ) -> None:
         self.gate = gate
         self.vault = vault
         self.canaries = canaries
         self.servers_dir = servers_dir
         self.approved = approved
+        self.database = database
         self.clients: dict[str, Client] = {}
         # Suspected secrets taken out of answers: what the agent sees -> the real text. Memory only, never logged.
         self.hidden: dict[str, str] = {}
@@ -171,6 +179,9 @@ class Proxy:
         if question:
             code, reason = question
             rule = CONTRACT["reason_codes"][code]
+            if tool == "db_execute" and self.database:
+                # First, because it is what the person should read before clicking.
+                reason = f"{await asyncio.to_thread(preview.effect, self.database, args['sql'])} {reason}"
             approval = await self.gate.ask(call, self.vault.mask(args)[0], rule, code, reason)
             # While this call waited, a reset may have ended its session or another call may have stopped it.
             if approval.status != "approved" or session is not self.gate.sessions[agent_id] or stopped():

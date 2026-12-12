@@ -43,6 +43,10 @@ class Audit:
             self._db.execute("INSERT INTO events VALUES (?, ?)", (checked.seq, checked.model_dump_json()))
         return checked
 
+    def latest(self, limit: int = 200) -> list[Event]:
+        last = self._db.execute("SELECT max(seq) FROM events").fetchone()[0] or 0
+        return self.after(max(0, last - limit), limit)
+
     def after(self, seq: int, limit: int = 200) -> list[Event]:
         rows = self._db.execute("SELECT event FROM events WHERE seq > ? ORDER BY seq LIMIT ?", (seq, limit))
         return [Event.model_validate_json(event) for (event,) in rows]
