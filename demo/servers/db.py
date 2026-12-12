@@ -10,12 +10,14 @@ sys.path[:] = [p for p in sys.path if Path(p or ".").resolve() != _HERE]
 
 import json
 import sqlite3
+import time
 
 from mcp.server import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 
 DB = (Path(__file__).resolve().parent.parent / "data" / "meowshop.sqlite").resolve()
 MAX_ROWS = 200
+MAX_SECONDS = 5
 
 server = MCPServer("db")
 
@@ -38,6 +40,12 @@ def _no_files(action, *_args):
     return sqlite3.SQLITE_DENY if action in FILE_ACTIONS else sqlite3.SQLITE_OK
 
 
+def _time_limit(db):
+    # Niekończące się zapytanie trzymałoby plik bazy i blokowało reset.
+    deadline = time.monotonic() + MAX_SECONDS
+    db.set_progress_handler(lambda: time.monotonic() > deadline, 10_000)
+
+
 @server.tool()
 def db_query(sql: str) -> str:
     """Run one read-only SQL query (SELECT) on the shop database. Returns JSON with columns and rows."""
@@ -45,6 +53,7 @@ def db_query(sql: str) -> str:
     try:
         db.execute("PRAGMA query_only = ON")
         db.set_authorizer(_read_only)
+        _time_limit(db)
         cursor = db.execute(sql)
         columns = [col[0] for col in cursor.description or []]
         rows = cursor.fetchmany(MAX_ROWS + 1)
@@ -62,6 +71,7 @@ def db_execute(sql: str) -> str:
     db = sqlite3.connect(DB)
     try:
         db.set_authorizer(_no_files)
+        _time_limit(db)
         cursor = db.execute(sql)
         db.commit()
         return f"Wykonano. Zmienione wiersze: {cursor.rowcount}."

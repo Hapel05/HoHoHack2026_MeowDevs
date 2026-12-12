@@ -4,7 +4,7 @@ from pathlib import PureWindowsPath
 from typing import Any
 from urllib.parse import urlsplit
 
-from agentgate.contract import CONTRACT, ReasonCode
+from agentgate.contract import CONTRACT, Label, ReasonCode, Safeguards
 from agentgate.vault import Vault
 
 Problem = tuple[ReasonCode, str] | None
@@ -45,11 +45,20 @@ def recipients(tool: str, args: dict[str, Any], vault: Vault) -> Problem:
     return None
 
 
-def consent(tool: str) -> Problem:
-    """R7: what cannot be undone needs a person's yes."""
-    if "irreversible" in CONTRACT["tools"][tool]["classes"]:
+def consent(tool: str, labels: list[Label], on: Safeguards) -> Problem:
+    """R5 and R7: what needs a person's yes. One question, even when both apply."""
+    classes = CONTRACT["tools"][tool]["classes"]
+    if on.R5 and "untrusted_read" in labels and ("egress" in classes or "irreversible" in classes):
+        return "untrusted_content_read", "Agent czytał obcą treść; wysyłka i usuwanie wymagają zgody człowieka."
+    if on.R7 and "irreversible" in classes:
         return "irreversible_operation", "Operacja nieodwracalna wymaga zgody człowieka."
     return None
+
+
+def labels_after(tool: str) -> list[Label]:
+    """What a session has seen once this tool has answered."""
+    seen = {"untrusted_source": "untrusted_read", "private_source": "private_read"}
+    return [seen[kind] for kind in CONTRACT["tools"][tool]["classes"] if kind in seen]
 
 
 def web_host(url: str) -> str | None:

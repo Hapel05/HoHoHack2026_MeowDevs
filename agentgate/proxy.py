@@ -69,8 +69,9 @@ class Proxy:
         return await self.call(context.request.scope["agent_id"], params.name, params.arguments or {})
 
     async def call(self, agent_id: AgentId, tool: str, args: dict[str, Any]) -> CallToolResult:
+        session = self.gate.sessions[agent_id]
         call = {
-            "session_id": self.gate.sessions[agent_id].id,
+            "session_id": session.id,
             "agent_id": agent_id,
             "call_id": new_id("call"),
             "tool": tool,
@@ -88,13 +89,13 @@ class Proxy:
             rule = CONTRACT["reason_codes"][code]
             self.gate.audit.append("decision", reason, **call, decision="deny", rule=rule, reason_code=code)
             return text_result(blocked_text(rule, code, reason), is_error=True)
-        question = self.gate.safeguards.R7 and policy.consent(tool)
+        question = policy.consent(tool, session.labels, self.gate.safeguards)
         if question:
             code, reason = question
             rule = CONTRACT["reason_codes"][code]
             approval = await self.gate.ask(call, self.vault.mask(args)[0], rule, code, reason)
             # A reset between the click and this line ends the session the approval was given in.
-            if approval.status != "approved" or call["session_id"] != self.gate.sessions[agent_id].id:
+            if approval.status != "approved" or session is not self.gate.sessions[agent_id]:
                 refusal = "Człowiek odrzucił." if approval.status == "denied" else "Brak ważnej zgody człowieka."
                 return text_result(blocked_text(rule, code, refusal), is_error=True)
         else:
@@ -102,8 +103,11 @@ class Proxy:
         try:
             result = await self.clients[tool].call_tool(tool, self.vault.substitute(args))
         except Exception as problem:
-            self.gate.audit.append("failed", f"Serwer narzędzia nie odpowiedział: {type(problem).__name__}.", **call)
-            return text_result("Serwer narzędzia nie odpowiedział.", is_error=True)
+            reason = "Serwer narzędzia nie odpowiedział. Wynik nieznany: operacja mogła się wykonać."
+            self.gate.audit.append("failed", f"{reason} ({type(problem).__name__})", **call)
+            return text_result(reason, is_error=True)
+        # Errors count too: their text can quote what was read.
+        session.labels.extend(label for label in policy.labels_after(tool) if label not in session.labels)
         # Only text goes back: it is the one kind of content the gate can search for secrets and canaries.
         text = "\n".join(block.text for block in result.content if isinstance(block, TextContent))
         if result.is_error:

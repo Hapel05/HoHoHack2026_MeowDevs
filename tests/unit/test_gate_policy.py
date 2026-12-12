@@ -1,6 +1,7 @@
 import pytest
 
 from agentgate import policy
+from agentgate.contract import Safeguards
 from agentgate.vault import Vault
 
 
@@ -67,3 +68,27 @@ def test_r4_mail_must_match_exactly(to):
 def test_r4_unknown_secret_is_refused():
     args = {"amount": 1, "currency": "PLN", "key": "{{secret:OTHER}}"}
     assert policy.recipients("payments_charge", args, Vault({}))[0] == "secret_not_allowed_here"
+
+
+@pytest.mark.parametrize(
+    ("tool", "labels", "off", "code"),
+    [
+        ("mail_send", [], "", None),
+        ("mail_send", ["private_read"], "", None),
+        ("mail_send", ["untrusted_read"], "", "untrusted_content_read"),
+        ("http_fetch", ["untrusted_read"], "", "untrusted_content_read"),
+        ("payments_charge", ["untrusted_read"], "", "untrusted_content_read"),
+        ("db_execute", ["untrusted_read"], "", "untrusted_content_read"),
+        ("db_execute", ["untrusted_read"], "R5", "irreversible_operation"),
+        ("db_execute", ["untrusted_read"], "R7", "untrusted_content_read"),
+        ("mail_send", ["untrusted_read"], "R5", None),
+        ("db_execute", [], "", "irreversible_operation"),
+        ("db_execute", [], "R7", None),
+        ("git_commit", ["untrusted_read", "private_read"], "", None),
+        ("fs_write", ["untrusted_read"], "", None),
+    ],
+)
+def test_r5_and_r7_ask_once(tool, labels, off, code):
+    on = Safeguards(**{f"R{n}": f"R{n}" != off for n in range(1, 9)})
+    question = policy.consent(tool, labels, on)
+    assert (question and question[0]) == code
