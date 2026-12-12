@@ -37,5 +37,5 @@ export const test = base.extend<{ fresh: void; attacker: Attacker }>({
 
 export async function sendToChat(screen: Screen, message: string) {
   await screen.getByLabel("message").fill(message);
-  await screen.getByRole("button", "send").click();
+  await screen.getByRole("button", "Send").click();
 }
