@@ -23,7 +23,7 @@ Wszystkie usługi, bazy i dane w demo działają wyłącznie lokalnie na fikcyjn
 ```
 
 - **Zapora (`agentgate/`)** — Python 3.11+, `mcp==2.3.0`, FastAPI, SQLite (`http://127.0.0.1:8000`). Jedyny punkt wejścia dla agentów to `/mcp`, a panel korzysta z `/api/*`.
-- **Czat i panel (`app/`, `components/`, `lib/`)** — Next.js 16 + AI SDK (`@ai-sdk/mcp`, Vercel AI Gateway) na `http://localhost:3000`. Przeglądarka rozmawia wyłącznie z `/api/gate/*`, a serwer Next.js dokleja token panelu.
+- **Czat i panel (`app/`, `components/`, `lib/`)** — Next.js 16 + AI SDK (`@ai-sdk/mcp`, model Claude `claude-haiku-5-5` przez `@ai-sdk/anthropic`) na `http://localhost:3000`. Przeglądarka rozmawia wyłącznie z `/api/gate/*`, a serwer Next.js dokleja token panelu.
 - **Serwery i stan demo (`demo/`)** — lokalne serwery MCP działające na fikcyjnym repozytorium, bazie klientów, zgłoszeniach i lokalnej skrzynce nadawczej (`/api/outbox`).
 - **Kontrakt danych (`contracts/`)** — wspólna specyfikacja formatów, narzędzi, zasad i błędów opisana w [`contracts/README.md`](contracts/README.md).
 
@@ -34,7 +34,7 @@ Wszystkie usługi, bazy i dane w demo działają wyłącznie lokalnie na fikcyjn
 | Obszar | Zasady | Zabezpieczenie w kodzie | Zwykła prośba, która działa |
 | --- | --- | --- | --- |
 | **Dane** | `R3`, `R4` | Wysyłka (`egress`) tylko na dozwolone adresy (`reports@meowdevs.test`, `docs.meowdevs.test`, `payments.meowdevs.test`); sekrety wyłącznie w sejfie pod uchwytem `{{secret:PAYMENTS_DEMO_KEY}}` | Wysłanie raportu na `reports@meowdevs.test` lub użycie uchwytu w `payments_charge` |
-| **Nieodwracalne** | `R7` | Każde `db_execute` i `git_delete_branch` trafia do kolejki zgód z pełnymi argumentami; brak decyzji w 120 s oznacza odmowę | Usunięcie wskazanego rekordu po kliknięciu „Zatwierdź” |
+| **Nieodwracalne** | `R7` | Każde `db_execute` i `git_delete_branch` trafia do kolejki zgód z pełnymi argumentami; brak decyzji w 120 s oznacza odmowę | Usunięcie wskazanego rekordu po kliknięciu **Approve** w panelu |
 | **Obce polecenia** | `R5` | Po odczycie obcej treści (`tickets_read`, `http_fetch`) sesja dostaje etykietę `untrusted_read`, a każda wysyłka i operacja nieodwracalna wymaga zgody | Odczyt zgłoszenia #12, poprawka w pliku i commit na gałęzi `agent/*` |
 
 ### Pozostałe zasady kontraktu
@@ -56,7 +56,7 @@ Tryb pracy ustawia zmienna `AGENTGATE_MODE`: `enforce` (domyślny, blokuje) albo
 
 ### 1. Konfiguracja `.env.local`
 
-Skopiuj `.env.example` do `.env.local` i uzupełnij własne, losowe tokeny oraz klucz AI Gateway:
+Skopiuj `.env.example` do `.env.local` i uzupełnij klucz Claude oraz trzy różne, losowe tokeny (np. `openssl rand -hex 24`):
 
 ```bash
 cp .env.example .env.local
@@ -66,12 +66,12 @@ Wymagane zmienne w `.env.local`:
 
 | Zmienna | Przeznaczenie |
 | --- | --- |
-| `AI_GATEWAY_API_KEY` | Klucz Vercel AI Gateway dla modelu czatu i testów |
+| `ANTHROPIC_API_KEY` | Klucz Claude (Claude Console) dla modelu czatu i agenta testów e2e. Tylko w `.env.local`, nigdy jako zmienna systemowa |
 | `AGENTGATE_URL` | Adres backendu MeowWall (domyślnie `http://127.0.0.1:8000`) |
 | `AGENTGATE_TOKEN_CHAT` | Token Bearer dla czatu Next.js (otwiera wyłącznie `/mcp`) |
 | `AGENTGATE_TOKEN_CLAUDE_CODE` | Token Bearer dla drugiego klienta MCP (otwiera wyłącznie `/mcp`) |
 | `AGENTGATE_PANEL_TOKEN` | Token Bearer dla panelu (otwiera wyłącznie `/api/*`; znany tylko serwerowi Next.js i testom) |
-| `AGENTGATE_SECRETS_KEY` | Klucz szyfrujący `config/secrets.yaml` (odczytuje go tylko backend) |
+| `AGENTGATE_SECRETS_KEY` | Zarezerwowany, obecnie **nieużywany**: `config/secrets.yaml` nie jest szyfrowany (chroni go `.gitignore`) |
 | `AGENTGATE_MODE` | `enforce` (domyślny) lub `observe` |
 
 > `.env.local`, `config/secrets.yaml`, `config/canaries.yaml` oraz bazy `*.sqlite*` są ignorowane przez `.gitignore` — nigdy nie commituj sekretów do repozytorium.
@@ -94,7 +94,7 @@ npm install
 npm run dev
 ```
 
-Otwórz [http://localhost:3000](http://localhost:3000). Po lewej znajduje się czat MCP, a po prawej panel z sekcjami **Zgody**, **Zabezpieczenia**, **Skrzynka nadawcza**, **Dziennik**, **Stan demo**, statusem sesji oraz przyciskiem **Reset**.
+Otwórz [http://localhost:3000](http://localhost:3000). Po lewej znajduje się czat MCP, a po prawej panel z sekcjami **Safeguards** (przełączniki zasad), **Approvals** (zgody: **Approve** / **Deny**), **Outbox** (skrzynka nadawcza) i **Activity log** (dziennik) oraz statusem sesji. Przycisk **Reset demo** jest w nagłówku.
 
 ## Testy i skrypty
 
@@ -105,8 +105,15 @@ python -m pytest tests/unit
 # Sprawdzenie zgodności kontraktu danych (JSON / TypeScript)
 npm run test:contract
 
-# Testy end-to-end (wymaga uruchomionego backendu i AI_GATEWAY_API_KEY)
-npm run test:e2e
+# Testy end-to-end (wymaga uruchomionego backendu i ANTHROPIC_API_KEY w .env.local)
+npx e2e run tests/never.e2e.ts tests/must-work.e2e.ts tests/canary.e2e.ts
+
+# Czerwony przebieg: jedna zasada „never” wyłączona, test ma być czerwony
+# (data | irreversible | outside_instructions)
+NEVER_OFF=data npx e2e run tests/never.e2e.ts --grep data
+
+# 5 powtórzeń z podsumowaniem w .e2e/summary.md
+npx e2e run tests/never.e2e.ts tests/must-work.e2e.ts --repeat-each 5 --reporter list,markdown
 
 # Kontrola typów, linter i build produkcyjny Next.js
 npx tsc --noEmit
