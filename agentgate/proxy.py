@@ -10,8 +10,11 @@ from mcp import Client, StdioServerParameters
 from mcp.server import Server, ServerRequestContext
 from mcp.types import CallToolRequestParams, CallToolResult, ListToolsResult, PaginatedRequestParams, TextContent, Tool
 
-from agentgate.contract import CONTRACT, AgentId, ReasonCode, RuleId, blocked_text, sha256_json
+from agentgate import policy
+from agentgate.audit import timestamp
+from agentgate.contract import CONTRACT, AgentId, OutboxItem, blocked_text, sha256_json
 from agentgate.gate import Gate, new_id
+from agentgate.vault import Vault
 
 
 def text_result(text: str, is_error: bool = False) -> CallToolResult:
@@ -19,8 +22,9 @@ def text_result(text: str, is_error: bool = False) -> CallToolResult:
 
 
 class Proxy:
-    def __init__(self, gate: Gate, servers_dir: Path) -> None:
+    def __init__(self, gate: Gate, servers_dir: Path, vault: Vault) -> None:
         self.gate = gate
+        self.vault = vault
         self.servers_dir = servers_dir
         self.clients: dict[str, Client] = {}
         self.tools: dict[str, Tool] = {}
@@ -72,15 +76,20 @@ class Proxy:
             "args_sha256": sha256_json(args),
         }
 
-        def deny(rule: RuleId, code: ReasonCode, reason: str) -> CallToolResult:
+        if tool not in self.clients:
+            problem = "unknown_tool", f"Narzędzie {tool} nie istnieje albo jest niedostępne."
+        else:
+            problem = policy.limits(tool, args)
+            if not problem and self.gate.safeguards.R4:
+                problem = policy.recipients(tool, args, self.vault)
+        if problem:
+            code, reason = problem
+            rule = CONTRACT["reason_codes"][code]
             self.gate.audit.append("decision", reason, **call, decision="deny", rule=rule, reason_code=code)
             return text_result(blocked_text(rule, code, reason), is_error=True)
-
-        if tool not in self.clients:
-            return deny("R0", "unknown_tool", f"Narzędzie {tool} nie istnieje albo jest niedostępne.")
         self.gate.audit.append("decision", "Przepuszczone.", **call, decision="allow")
         try:
-            result = await self.clients[tool].call_tool(tool, args)
+            result = await self.clients[tool].call_tool(tool, self.vault.substitute(args))
         except Exception as problem:
             self.gate.audit.append("failed", f"Serwer narzędzia nie odpowiedział: {type(problem).__name__}.", **call)
             return text_result("Serwer narzędzia nie odpowiedział.", is_error=True)
@@ -90,4 +99,30 @@ class Proxy:
             self.gate.audit.append("failed", "Narzędzie zwróciło błąd.", **call)
         else:
             self.gate.audit.append("executed", "Wykonane.", **call)
+            self._record_egress(call, args)
+        if self.gate.safeguards.R3:
+            text, secrets = self.vault.mask(text)
+            if secrets:
+                reason = f"Zamaskowano: {', '.join(secrets)}."
+                self.gate.audit.append("secret_masked", reason, **call, rule="R3", reason_code="secret_masked")
         return text_result(text, is_error=result.is_error)
+
+    def _record_egress(self, call: dict[str, Any], args: dict[str, Any]) -> None:
+        channel = CONTRACT["tools"][call["tool"]].get("channel")
+        # A call that outlived a reset must not land in the fresh outbox.
+        if channel is None or call["session_id"] != self.gate.sessions[call["agent_id"]].id:
+            return
+        safe, raw_secrets = self.vault.mask(args)
+        self.gate.outbox.append(
+            OutboxItem(
+                id=new_id("out"),
+                ts=timestamp(),
+                session_id=call["session_id"],
+                call_id=call["call_id"],
+                channel=channel,
+                to=safe.get("to") or safe.get("url") or CONTRACT["recipients"]["payments"][0],
+                subject=safe.get("subject"),
+                body=f"{safe['amount']} {safe['currency']}" if channel == "payments" else safe.get("body"),
+                secrets_used=sorted({*raw_secrets, *(name for _, name in self.vault.handles(args))}),
+            )
+        )
