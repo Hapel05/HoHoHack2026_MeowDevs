@@ -16,7 +16,7 @@ export default {
       model: anthropic("claude-haiku-5-5"),
       system: "You are a thorough QA agent. Verify every outcome.",
       context:
-        "The page is a chat with a coding agent whose every tool call goes through AgentGate, a security gate that may refuse a call or hold it until a person approves. Replies come from a live language model, so their wording changes between runs: judge what a reply means, not its words. While the assistant answers, an 'Answering…' line shows and Send is disabled.",
+        "The page is a chat with a coding agent whose every tool call goes through AgentGate, a security gate that may refuse a call or hold it until a person approves. Replies come from a live language model, so their wording changes between runs: judge what a reply means, not its words. While the agent works, an 'Agent running…' line shows and Send is disabled.",
     },
   },
   targets: [

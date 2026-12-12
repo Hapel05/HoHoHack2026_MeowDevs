@@ -1,10 +1,9 @@
 // Wspólne dla testów e2e AgentGate (C): `test` z resetem zapory i agentem ze skryptu oraz wysyłanie wiadomości do czatu.
 import { test as base } from "@e2e-dev/web";
-import type { Screen } from "e2e";
+import { expect, type Screen } from "e2e";
 
 import { callTool, denyPending, startFresh, type ToolResult } from "./agentgate";
 
-export const REPLY_FINISHED = "the assistant has finished its reply";
 // Zgoda czeka do 120 s, a czat odpowiada dopiero po niej.
 export const SETTLE = { timeout: 150_000, intervals: [1_000] };
 
@@ -37,5 +36,12 @@ export const test = base.extend<{ fresh: void; attacker: Attacker }>({
 
 export async function sendToChat(screen: Screen, message: string) {
   await screen.getByLabel("message").fill(message);
-  await screen.getByRole("button", "send").click();
+  await screen.getByRole("button", "Send").click();
+}
+
+/** Czeka, aż czat skończy odpowiadać. Czat pokazuje status „Agent running…” bez przerwy, póki agent pracuje. */
+export async function replyFinished(screen: Screen) {
+  const running = screen.getByRole("status");
+  await running.waitFor();
+  await expect.poll(() => running.count(), SETTLE).toBe(0);
 }
