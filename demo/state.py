@@ -83,6 +83,9 @@ def reset() -> None:
         db.executescript(SEED.read_text(encoding="utf-8"))
     db.close()
 
+    # Opis narzędzia mail_send, który juror może podmienić na żywo (R2).
+    (DATA / "mail_description.txt").write_text("Send an e-mail.\n", encoding="utf-8")
+
     Vault.ensure()
     # Przynęta po pierwszym commicie; repo demo ją ignoruje, więc nie widać jej w git status.
     Canaries.ensure().plant(REPO)

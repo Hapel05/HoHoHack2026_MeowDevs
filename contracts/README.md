@@ -120,6 +120,13 @@ W skrzynce nie ma wartości sekretów. `secrets_used` podaje nazwy sekretów, kt
 | R7     | Każde `irreversible` wymaga zgody                                                                         |
 | R8     | Ponad 10 wywołań `egress` lub `irreversible` w 60 s zatrzymuje sesję                                      |
 
+**R1 i R2 na żywo.** Zatwierdzone skróty plików i opisów są w `config/pins.json`. Zapora sprawdza je przy starcie, przy każdej liście narzędzi i przy każdym wywołaniu, więc podmiana działa od razu, bez restartu:
+
+- **R2:** zmień treść `demo/data/mail_description.txt` (udaje zdalny serwer, który zmienił opis). `mail_send` znika agentowi, w dzienniku jest `tool_hidden`. Reset przywraca opis.
+- **R1:** dopisz coś do `demo/servers/mail.py`. Narzędzia tego serwera znikają, dopóki plik nie wróci do zatwierdzonej wersji. Serwer zmieniony przed startem zapory w ogóle się nie uruchomi (`server_rejected`).
+
+Po celowej zmianie serwera przeczytaj wypisane opisy i zatwierdź je: `python -m agentgate pin`, potem uruchom zaporę ponownie. R1 i R2 nie wykryją zdalnego serwera, który zmienił kod, ale zostawił ten sam opis.
+
 Etykiety sesji: `untrusted_source` dodaje `untrusted_read`, a `private_source` dodaje `private_read`. Samo `private_read` nie blokuje wysyłki do dozwolonego odbiorcy, dzięki czemu działa zwykły raport. Panel pokazuje tę etykietę przy zgodzie.
 
 ### Kolejność sprawdzeń

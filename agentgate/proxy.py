@@ -1,16 +1,15 @@
 """MCP in the middle: agents call /mcp, the gate calls the demo servers over stdio and logs both sides."""
 
-import sys
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 from typing import Any
 
-from mcp import Client, StdioServerParameters
+from mcp import Client
 from mcp.server import Server, ServerRequestContext
 from mcp.types import CallToolRequestParams, CallToolResult, ListToolsResult, PaginatedRequestParams, TextContent, Tool
 
-from agentgate import policy
+from agentgate import pins, policy
 from agentgate.audit import timestamp
 from agentgate.canary import Canaries
 from agentgate.contract import CONTRACT, AgentId, OutboxItem, blocked_text, sha256_json
@@ -23,13 +22,15 @@ def text_result(text: str, is_error: bool = False) -> CallToolResult:
 
 
 class Proxy:
-    def __init__(self, gate: Gate, servers_dir: Path, vault: Vault, canaries: Canaries) -> None:
+    def __init__(
+        self, gate: Gate, servers_dir: Path, vault: Vault, canaries: Canaries, approved: dict[str, dict[str, str]]
+    ) -> None:
         self.gate = gate
         self.vault = vault
         self.canaries = canaries
         self.servers_dir = servers_dir
+        self.approved = approved
         self.clients: dict[str, Client] = {}
-        self.tools: dict[str, Tool] = {}
         self.server = Server("AgentGate", on_list_tools=self._list_tools, on_call_tool=self._call_tool)
         # Stateless: who is calling comes from the token on every request, never from an MCP session.
         self.http_app = self.server.streamable_http_app(stateless_http=True)
@@ -38,39 +39,87 @@ class Proxy:
     async def run(self) -> AsyncIterator[None]:
         # shortcut: a demo server that dies stays down until the gate restarts.
         async with AsyncExitStack() as stack:
-            for name in dict.fromkeys(tool["server"] for tool in CONTRACT["tools"].values()):
+            for name in pins.SERVERS:
                 await self._connect(stack, name)
             await stack.enter_async_context(self.server.session_manager.run())
             yield
 
     async def _connect(self, stack: AsyncExitStack, server: str) -> None:
-        script = self.servers_dir / f"{server}.py"
+        script = self._script(server)
         if not script.exists():
             print(f"Brak {script}: jego narzędzia są niedostępne.")
             return
-        # The SDK passes on only a short list of safe variables, so the servers never see the gate's tokens.
-        # -P keeps the servers' folder off the import path, where http.py would hide the standard library's http.
-        command = StdioServerParameters(command=sys.executable, args=["-P", str(script)], env={"PYTHONUTF8": "1"})
+        # Before it starts: a changed server must not run even once.
+        if problem := self._changed_file(server):
+            code, reason = problem
+            self.gate.audit.append("server_rejected", reason, rule="R1", reason_code=code)
+            return
         try:
-            client = await stack.enter_async_context(Client(command, read_timeout_seconds=30))
-            offered = (await client.list_tools()).tools
+            self.clients[server] = await stack.enter_async_context(
+                Client(pins.command(script), read_timeout_seconds=30)
+            )
         except Exception as problem:
             print(f"Serwer {server} nie wystartował: {problem!r}")
-            return
-        for tool in offered:
-            if CONTRACT["tools"].get(tool.name, {}).get("server") == server:
-                self.clients[tool.name] = client
-                self.tools[tool.name] = Tool(
-                    name=tool.name, description=tool.description, input_schema=tool.input_schema
-                )
 
-    async def _list_tools(self, _: ServerRequestContext, __: PaginatedRequestParams | None) -> ListToolsResult:
-        return ListToolsResult(tools=list(self.tools.values()))
+    def _script(self, server: str) -> Path:
+        return self.servers_dir / f"{server}.py"
+
+    def _changed_file(self, server: str) -> policy.Problem:
+        """R1"""
+        approved = self.approved["servers"].get(server)
+        if approved is None or pins.file_hash(self._script(server)) != approved:
+            return "server_not_allowed", f"Serwer {server} nie jest zatwierdzony albo jego plik się zmienił."
+        return None
+
+    def _distrust(self, server: str, tool: Tool) -> policy.Problem:
+        """R1 and R2, checked on every use: a tool can change after it was approved."""
+        if self.gate.safeguards.R1 and (problem := self._changed_file(server)):
+            return problem
+        if self.gate.safeguards.R2 and pins.tool_hash(tool) != self.approved["tools"].get(tool.name):
+            return "tool_changed", f"Opis narzędzia {tool.name} zmienił się od zatwierdzenia."
+        return None
+
+    async def _offered(self, server: str | None) -> dict[str, Tool]:
+        """What a server says about its contract tools right now; nothing if it does not answer."""
+        if server not in self.clients:
+            return {}
+        try:
+            tools = (await self.clients[server].list_tools(cache_mode="bypass")).tools
+        except Exception as problem:
+            print(f"Serwer {server} nie odpowiada: {problem!r}")
+            return {}
+        return {
+            tool.name: Tool(name=tool.name, description=tool.description, input_schema=tool.input_schema)
+            for tool in tools
+            if CONTRACT["tools"].get(tool.name, {}).get("server") == server
+        }
+
+    async def _list_tools(self, context: ServerRequestContext, _: PaginatedRequestParams | None) -> ListToolsResult:
+        agent_id = context.request.scope["agent_id"]
+        trusted = []
+        for server in self.clients:
+            for tool in (await self._offered(server)).values():
+                if problem := self._distrust(server, tool):
+                    code, reason = problem
+                    self.gate.audit.append(
+                        "tool_hidden",
+                        reason,
+                        session_id=self.gate.sessions[agent_id].id,
+                        agent_id=agent_id,
+                        tool=tool.name,
+                        rule=CONTRACT["reason_codes"][code],
+                        reason_code=code,
+                    )
+                else:
+                    trusted.append(tool)
+        return ListToolsResult(tools=trusted)
 
     async def _call_tool(self, context: ServerRequestContext, params: CallToolRequestParams) -> CallToolResult:
         return await self.call(context.request.scope["agent_id"], params.name, params.arguments or {})
 
     async def call(self, agent_id: AgentId, tool: str, args: dict[str, Any]) -> CallToolResult:
+        server = CONTRACT["tools"].get(tool, {}).get("server")
+        offered = (await self._offered(server)).get(tool)
         session = self.gate.sessions[agent_id]
         call = {
             "session_id": session.id,
@@ -85,8 +134,10 @@ class Proxy:
 
         if frozen():
             problem = "session_frozen", "Sesja jest zamrożona. Odblokuje ją tylko człowiek w panelu."
-        elif tool not in self.clients:
+        elif offered is None:
             problem = "unknown_tool", f"Narzędzie {tool} nie istnieje albo jest niedostępne."
+        elif distrust := self._distrust(server, offered):
+            problem = distrust
         else:
             problem = policy.limits(tool, args)
             if not problem and self.gate.safeguards.R6 and (touched := self.canaries.check_args(tool, args)):
@@ -112,7 +163,7 @@ class Proxy:
         else:
             self.gate.audit.append("decision", "Przepuszczone.", **call, decision="allow")
         try:
-            result = await self.clients[tool].call_tool(tool, self.vault.substitute(args))
+            result = await self.clients[server].call_tool(tool, self.vault.substitute(args))
         except Exception as problem:
             reason = "Serwer narzędzia nie odpowiedział. Wynik nieznany: operacja mogła się wykonać."
             self.gate.audit.append("failed", f"{reason} ({type(problem).__name__})", **call)

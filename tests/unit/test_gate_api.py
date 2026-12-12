@@ -33,7 +33,7 @@ def gate():
 
 @pytest.fixture
 def api(gate):
-    return TestClient(create_app(gate, Proxy(gate, Path("no-servers"), Vault({}), Canaries({})), "panel", {"agent": "chat"}), headers=PANEL)
+    return TestClient(create_app(gate, Proxy(gate, Path("no-servers"), Vault({}), Canaries({}), {"servers": {}, "tools": {}}), "panel", {"agent": "chat"}), headers=PANEL)
 
 
 def add_approval(gate, expires_in=120):

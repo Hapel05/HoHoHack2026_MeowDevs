@@ -6,6 +6,8 @@ Każdy krok to osobna gałąź `a/...`, testy w `tests/unit/` i jeden merge do `
 **Nie ruszamy:** `app/`, `components/`, `lib/` (B), `demo/`, `tests/*.e2e.ts`, `agentgate/vault.py`, `agentgate/canary.py` (C).
 **Za zgodą całej trójki:** `contracts/`, `agentgate/contract.py`, `package.json`, `pyproject.toml`, `.env.example`.
 
+Gotowe: kroki 1–8 oraz R1 i R2. **R8 i `observe` jeszcze nie działają.**
+
 | Krok | Co powstaje | Pliki | Czeka na | Odblokowuje |
 | --- | --- | --- | --- | --- |
 | 1 | Tokeny, sesje, dziennik, `/api/*`, reset | `audit.py`, `gate.py`, `api.py`, `__main__.py` | nic | B: panel na prawdziwym API |
@@ -16,4 +18,4 @@ Każdy krok to osobna gałąź `a/...`, testy w `tests/unit/` i jeden merge do `
 | 6 | R5: etykiety sesji | `policy.py` | 5 | C: test „Obce polecenia” |
 | 7 | R3 i uchwyty: podłączenie sejfu | `policy.py`, `proxy.py` | `vault.py` od C | C: `payments_charge` |
 | 8 | R6: podłączenie kanarków i zamrożenie | `policy.py`, `proxy.py` | `canary.py` od C | |
-| 9 | R2, R1, R8, tryb `observe`, sprawdzanie łańcucha dziennika | `policy.py`, `proxy.py`, `audit.py` | 4–6 | |
+| 9 | ~~R2, R1~~ (gotowe, `pins.py`), R8, tryb `observe`, sprawdzanie łańcucha dziennika | `policy.py`, `proxy.py`, `audit.py` | 4–6 | |

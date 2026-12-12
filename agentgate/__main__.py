@@ -1,11 +1,15 @@
-"""python -m agentgate, run from the repo root."""
+"""python -m agentgate, run from the repo root. `python -m agentgate pin` approves the tool servers as they are now."""
 
+import asyncio
 import importlib
+import json
 import os
+import sys
 from pathlib import Path
 
 import uvicorn
 
+from agentgate import pins
 from agentgate.api import create_app
 from agentgate.audit import Audit
 from agentgate.canary import Canaries
@@ -35,6 +39,15 @@ def load_demo() -> Demo | None:
         return None
 
 
+SERVERS_DIR = Path("demo/servers").resolve()
+
+
+def pin() -> None:
+    approved = asyncio.run(pins.make(SERVERS_DIR))
+    pins.PINS_FILE.write_text(json.dumps(approved, indent=2) + "\n", encoding="utf-8", newline="\n")
+    print(f"Zatwierdzono {len(approved['servers'])} serwerów i {len(approved['tools'])} narzędzi: {pins.PINS_FILE}")
+
+
 def main() -> None:
     load_env(Path(".env.local"))
     names = [*TOKENS, "AGENTGATE_PANEL_TOKEN"]
@@ -44,7 +57,7 @@ def main() -> None:
     gate = Gate(Audit("agentgate.sqlite"), load_demo())
     app = create_app(
         gate,
-        Proxy(gate, Path("demo/servers").resolve(), Vault.load(), Canaries.load()),
+        Proxy(gate, SERVERS_DIR, Vault.load(), Canaries.load(), pins.load()),
         panel_token=os.environ["AGENTGATE_PANEL_TOKEN"],
         agent_tokens={os.environ[name]: agent for name, agent in TOKENS.items()},
     )
@@ -52,4 +65,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    pin() if sys.argv[1:] == ["pin"] else main()

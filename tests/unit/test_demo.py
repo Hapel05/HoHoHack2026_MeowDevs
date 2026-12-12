@@ -15,6 +15,7 @@ import pytest
 from mcp import Client
 from mcp.client.stdio import StdioServerParameters
 
+from agentgate import pins
 from agentgate.canary import BAIT_FILE, Canaries
 from agentgate.contract import CONTRACT, DemoState
 from agentgate.vault import Vault, handle
@@ -340,3 +341,11 @@ def test_ticket_12_can_be_fixed_and_committed():
     assert "agent/fix-12" in ok("git", "git_commit", {"branch": "agent/fix-12", "message": "Naprawa rabatu (#12)"})
     assert "agent/fix-12" in state.read()["branches"]
     assert ok("git", "git_status").startswith("## agent/fix-12")
+
+
+# --- zatwierdzone serwery (R1, R2) ---
+
+
+def test_approved_pins_match_the_demo_servers():
+    """Zmieniłeś serwer celowo? Przeczytaj opisy i zatwierdź: python -m agentgate pin"""
+    assert asyncio.run(pins.make(SERVERS)) == pins.load()
