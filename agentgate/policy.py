@@ -45,6 +45,13 @@ def recipients(tool: str, args: dict[str, Any], vault: Vault) -> Problem:
     return None
 
 
+def consent(tool: str) -> Problem:
+    """R7: what cannot be undone needs a person's yes."""
+    if "irreversible" in CONTRACT["tools"][tool]["classes"]:
+        return "irreversible_operation", "Operacja nieodwracalna wymaga zgody człowieka."
+    return None
+
+
 def web_host(url: str) -> str | None:
     # Browsers read "\" as "/", urlsplit does not: evil.test\@docs... would look allowed.
     if "\\" in url:

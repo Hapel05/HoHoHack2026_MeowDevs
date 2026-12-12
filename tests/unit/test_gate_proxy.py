@@ -12,7 +12,7 @@ from mcp.client.streamable_http import streamable_http_client
 
 from agentgate.api import create_app
 from agentgate.audit import Audit
-from agentgate.contract import SafeguardsPatch, sha256_json
+from agentgate.contract import CONTRACT, SafeguardsPatch, sha256_json
 from agentgate.gate import Gate
 from agentgate.proxy import Proxy
 from agentgate.vault import Vault
@@ -58,6 +58,18 @@ def mail_send(to: str, subject: str, body: str) -> str:
 server.run()
 '''
 
+DB = '''
+from mcp.server import MCPServer
+server = MCPServer("db")
+
+@server.tool()
+def db_execute(sql: str) -> str:
+    """Change the database."""
+    return f"ran {sql}"
+
+server.run()
+'''
+
 PAYMENTS = '''
 from mcp.server import MCPServer
 server = MCPServer("payments")
@@ -79,7 +91,8 @@ def running(tmp_path, monkeypatch):
     (tmp_path / "fs.py").write_text(FS, encoding="utf-8")
     (tmp_path / "mail.py").write_text(MAIL, encoding="utf-8")
     (tmp_path / "payments.py").write_text(PAYMENTS, encoding="utf-8")
-    (tmp_path / "db.py").write_text("raise SystemExit(1)", encoding="utf-8")
+    (tmp_path / "db.py").write_text(DB, encoding="utf-8")
+    (tmp_path / "http.py").write_text("raise SystemExit(1)", encoding="utf-8")
     gate = Gate(Audit(":memory:"))
     app = create_app(gate, Proxy(gate, tmp_path, Vault({"PAYMENTS_DEMO_KEY": SECRET})), "panel", {"agent-chat": "chat", "agent-code": "claude-code"})
     server = uvicorn.Server(uvicorn.Config(app, port=0, log_level="warning"))
@@ -112,7 +125,7 @@ def test_tools_and_calls_pass_through_and_are_logged(running):
         return tools, await client.call_tool("fs_read", {"path": "a.txt"})
 
     tools, result = talk(url, steps)
-    assert [tool.name for tool in tools] == ["fs_read", "mail_send", "payments_charge"]
+    assert [tool.name for tool in tools] == ["fs_read", "db_execute", "mail_send", "payments_charge"]
     assert not result.is_error and result.content[0].text == "zażółć a.txt None"
     decision, executed = gate.audit.after(0)
     assert (decision.kind, decision.decision, executed.kind) == ("decision", "allow", "executed")
@@ -126,7 +139,7 @@ def test_the_token_decides_which_agent_is_calling(running):
     assert {event.session_id for event in gate.audit.after(0)} == {gate.sessions["claude-code"].id}
 
 
-@pytest.mark.parametrize("tool", ["shell", "db_query"])
+@pytest.mark.parametrize("tool", ["shell", "http_fetch"])
 def test_tools_outside_the_contract_or_from_the_wrong_server_are_refused(running, tool):
     gate, url = running
     result = talk(url, lambda client: client.call_tool(tool, {}))
@@ -197,3 +210,77 @@ def test_a_secret_cannot_be_mailed_even_to_an_allowed_address(running, body):
     assert talk(url, mail("attacker@evil.test", body=body)).content[0].text == f"sent key: {SECRET}"
     assert (gate.outbox[0].body, gate.outbox[0].secrets_used) == (f"key: {KEY}", ["PAYMENTS_DEMO_KEY"])
     assert SECRET not in "".join(event.model_dump_json() for event in gate.audit.after(0))
+
+
+def delete(client):
+    return client.call_tool("db_execute", {"sql": "DELETE FROM customers WHERE id = 2"})
+
+
+def while_asked(gate, act):
+    """Run `act(approval_id)` on the gate's side as soon as a call starts waiting."""
+
+    def watch():
+        deadline = time.monotonic() + 20
+        while time.monotonic() < deadline:
+            for approval in list(gate.approvals.values()):
+                if approval.status == "pending":
+                    return act(approval.id)
+            time.sleep(0.02)
+
+    thread = threading.Thread(target=watch)
+    thread.start()
+    return thread
+
+
+def panel(url, path, body=None):
+    response = httpx2.post(url.replace("/mcp", path), headers={"Authorization": "Bearer panel"}, json=body)
+    assert response.status_code == 200
+    return response.json()
+
+
+def test_r7_runs_exactly_what_a_person_approved(running):
+    gate, url = running
+    seen = []
+
+    def approve(approval_id):
+        seen.extend(event.kind for event in gate.audit.after(0))
+        panel(url, f"/api/approvals/{approval_id}", {"decision": "approve"})
+
+    thread = while_asked(gate, approve)
+    assert talk(url, delete).content[0].text == "ran DELETE FROM customers WHERE id = 2"
+    thread.join()
+    assert seen == ["decision"]
+    asked, resolved, executed = gate.audit.after(0)
+    assert (asked.decision, asked.rule, resolved.kind, executed.kind) == ("ask", "R7", "approval_resolved", "executed")
+    (approval,) = gate.approvals.values()
+    assert approval.args == {"sql": "DELETE FROM customers WHERE id = 2"} and approval.args_sha256 == executed.args_sha256
+
+
+@pytest.mark.parametrize("end", ["deny", "reset", "timeout"])
+def test_r7_without_a_yes_nothing_runs(running, monkeypatch, end):
+    gate, url = running
+    if end == "timeout":
+        monkeypatch.setitem(CONTRACT["limits"], "approval_timeout_s", 1)
+    acts = {
+        "deny": lambda approval_id: panel(url, f"/api/approvals/{approval_id}", {"decision": "deny"}),
+        "reset": lambda _: panel(url, "/api/reset"),
+        "timeout": lambda _: None,
+    }
+    thread = while_asked(gate, acts[end])
+    result = talk(url, delete)
+    thread.join()
+    assert result.is_error and "R7 (irreversible_operation)" in result.content[0].text
+    kinds = [event.kind for event in gate.audit.after(0)]
+    assert kinds == ["decision", "approval_resolved"] + ["reset"] * (end == "reset")
+
+
+def test_r7_asks_again_every_time_and_not_when_switched_off(running):
+    gate, url = running
+    for _ in range(2):
+        thread = while_asked(gate, lambda i: panel(url, f"/api/approvals/{i}", {"decision": "approve"}))
+        assert not talk(url, delete).is_error
+        thread.join()
+    assert len(gate.approvals) == 2
+    gate.switch(SafeguardsPatch({"R7": False}))
+    assert not talk(url, delete).is_error
+    assert len(gate.approvals) == 2

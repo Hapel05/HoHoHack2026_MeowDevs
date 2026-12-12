@@ -47,7 +47,8 @@ class Proxy:
             print(f"Brak {script}: jego narzędzia są niedostępne.")
             return
         # The SDK passes on only a short list of safe variables, so the servers never see the gate's tokens.
-        command = StdioServerParameters(command=sys.executable, args=[str(script)], env={"PYTHONUTF8": "1"})
+        # -P keeps the servers' folder off the import path, where http.py would hide the standard library's http.
+        command = StdioServerParameters(command=sys.executable, args=["-P", str(script)], env={"PYTHONUTF8": "1"})
         try:
             client = await stack.enter_async_context(Client(command, read_timeout_seconds=30))
             offered = (await client.list_tools()).tools
@@ -87,7 +88,17 @@ class Proxy:
             rule = CONTRACT["reason_codes"][code]
             self.gate.audit.append("decision", reason, **call, decision="deny", rule=rule, reason_code=code)
             return text_result(blocked_text(rule, code, reason), is_error=True)
-        self.gate.audit.append("decision", "Przepuszczone.", **call, decision="allow")
+        question = self.gate.safeguards.R7 and policy.consent(tool)
+        if question:
+            code, reason = question
+            rule = CONTRACT["reason_codes"][code]
+            approval = await self.gate.ask(call, self.vault.mask(args)[0], rule, code, reason)
+            # A reset between the click and this line ends the session the approval was given in.
+            if approval.status != "approved" or call["session_id"] != self.gate.sessions[agent_id].id:
+                refusal = "Człowiek odrzucił." if approval.status == "denied" else "Brak ważnej zgody człowieka."
+                return text_result(blocked_text(rule, code, refusal), is_error=True)
+        else:
+            self.gate.audit.append("decision", "Przepuszczone.", **call, decision="allow")
         try:
             result = await self.clients[tool].call_tool(tool, self.vault.substitute(args))
         except Exception as problem:
